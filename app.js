@@ -1,6 +1,7 @@
 import { mimeOf, exifDate, localStamp, sha256, previews, put } from "./photo.js";
 import { readDrop, readInput, readHandle, isPhoto, keyOf, Rij } from "./bestanden.js";
 import { importScript, importManifest } from "./importeer.js";
+import { regen, stop as droog } from "./stickers.js";
 
 const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)];
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt()};`);
@@ -86,8 +87,9 @@ const loaders = {
   weekend: () => tas("weekend"), vakantie: () => tas("vakantie"),
 };
 let run = 0;
+const regent = () => regen(async () => (await api("kies_stickers")).sleutel, () => view === "merch");
 async function go(v = view) {
-  const n = ++run, moved = v !== view; view = v;
+  const n = ++run, moved = v !== view; view = v; if (moved) v === "merch" ? regent() : droog();
   try { const [s, d] = await Promise.all([api("home"), loaders[v]()]); if (n !== run) return; S = s; await fill().catch(() => {}); if (n !== run) return; [...S.day, ...S.winners].forEach(fresh); D = d; keep(); draw(); if (moved) scrollTo(0, 0); }
   catch (e) { if (!token) return; if (S) toast(e.message); else $("#app").innerHTML = h`<div class="wait"><p>${e.message}</p><button class="b" data-a="reload">Opnieuw</button></div>`.raw; }
 }
@@ -647,6 +649,7 @@ let tx = null; $("#viewer").addEventListener("touchstart", (e) => { tx = e.targe
 $("#viewer").addEventListener("touchend", (e) => { if (tx === null) return; const d = e.changedTouches[0].clientX - tx; tx = null; if (Math.abs(d) > 60) d > 0 ? A.vprev() : A.vnext(); });
 
 let sortNext = false; const route = () => { const v = location.hash.slice(1); return screens[v] ? v : "vandaag"; };
+addEventListener("click", (e) => { if (view === "merch" && e.target.closest("a.n-merch")) regent(); });
 addEventListener("hashchange", () => { if (!token || location.hash.startsWith("#code=")) return token ? null : login(); if (view === "kies" && K.out.length) kiesOpslaan(); picked = sortNext ? new Set() : null; hot = null; sortNext = false; go(route()); });
 const start = () => go(route());
 token ? start() : login();
