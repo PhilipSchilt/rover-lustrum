@@ -233,3 +233,9 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:6px}legend{font-weight:700
 .greep{touch-action:none;cursor:grab;min-width:46px;min-height:44px;font-size:21px;background:none;border:0;color:inherit}.sorteer .t{min-width:40px;text-decoration:none}.sorteer li{user-select:none}.sorteer .sleep{background:var(--c);box-shadow:0 4px 14px #0004;position:relative;z-index:1}
 .lever{position:sticky;bottom:-26px;padding:10px 0 26px;margin-bottom:-26px;background:#fff}.lever .b{width:100%}
 .rl small{flex:none}
+/* Oude lijstjes: spel en overzicht */
+.rl.kort{grid-auto-flow:column;grid-template-columns:1fr 1fr;grid-template-rows:repeat(9,auto);column-gap:3px}.rl.kort li,.rl.kort:not(.sorteer) li:nth-child(-n+3){min-height:32px;font:700 16px/1.15 "Familjen Grotesk",system-ui,sans-serif}.rl.kort li>b,.rl.kort:not(.sorteer) li:nth-child(-n+3)>b{width:36px;font-size:20px}.play .rl.kort{padding:3px 0 12px}
+.boekstem{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.boekstem span{flex:1;min-width:150px;font-weight:700}.boekstem .b{min-height:44px;padding-inline:20px}.next:has(.boekstem){flex-wrap:wrap;padding-block:12px}.next .boekstem{flex:1 0 100%}
+[data-v=spel] .play.wat .wall h1{font-size:clamp(30px,8.6vw,46px)}.poll a.b{text-decoration:none;justify-self:start}
+@media(max-height:700px){.wat .rl.kort li,.wat .rl.kort:not(.sorteer) li:nth-child(-n+3){min-height:25px;font-size:15px}.wat .opts .opt{min-height:44px;padding-block:4px}}
+@media(min-width:800px){.wat .opts{grid-template-columns:1fr 1fr}}
