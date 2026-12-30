@@ -1,5 +1,5 @@
 // Uploaden vanaf een computer: gesleepte mappen uitlezen en onthouden wat er nog moet als de browser dichtgaat.
-import { mimeOf } from "./photo.js";
+import { mimeOf } from "./photo.js?v=50";
 
 const junk = (n) => n.startsWith(".") || /^(thumbs\.db|desktop\.ini|__MACOSX)$/i.test(n);
 async function fromHandle(h, dir, root, out) {

@@ -1,4 +1,4 @@
-import { mimeOf, exif, localStamp, sha256, previews, put } from "./photo.js"; import { vingerVan } from "./vinger.js";
+import { mimeOf, exif, localStamp, sha256, previews, put } from "./photo.js?v=50"; import { vingerVan } from "./vinger.js";
 import { kopieer } from "./kluis.js"; import { gifje } from "./gif.js";
 import { readDrop, readInput, readHandle, isPhoto, keyOf, Rij } from "./bestanden.js";
 import { importScript, importManifest } from "./importeer.js";
