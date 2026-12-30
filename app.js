@@ -11,7 +11,9 @@ const store = { get(k, d) { try { return JSON.parse(localStorage.getItem("rover.
 
 let token = store.get("token", ""), S = null, view = "vandaag", D = {}, code = "";
 let F = { album: "", person: "", uploader: "", year: "", book: "", app: "", sort: "taken", q: "" }, P = { total: 0, photos: [] }, picked = null, cur = -1;
-let weekendTab = store.get("tab", "locatie"), packList = store.get("pack", "weekend");
+// Weekend en Vakantie zijn hetzelfde scherm met elk een eigen gokronde en paklijst. Merch heeft ideeën en oude merch.
+const sub = { weekend: store.get("sub-weekend", "locatie"), vakantie: store.get("sub-vakantie", "locatie"), merch: "ideeen" };
+const GOK = { weekend: ["guesses", "guess", "loc_admin"], vakantie: ["kies_vak_home", "kies_vak_gok", "kies_vak_admin"] };
 const Q = { items: [], running: 0, album: "" };
 const wide = () => matchMedia("(min-width:1000px) and (pointer:fine)").matches; // computer: uploadpagina en sorteerpaneel
 
@@ -68,15 +70,20 @@ async function login(step = {}) {
 }
 
 /* ---------- schermen ---------- */
-const INK = { vandaag: "#ffffff", fotos: "#ffe35a", polls: "#ff8a4c", merch: "#a9ecc7", weekend: "#a8dcff", spel: "#0b4a2b", upload: "#cdf25a", kies: "#ff9f9a" };
+const INK = { vandaag: "#ffffff", fotos: "#ffe35a", polls: "#ff8a4c", merch: "#a9ecc7", weekend: "#a8dcff", vakantie: "#35c8c4", spel: "#0b4a2b", upload: "#cdf25a", kies: "#ff9f9a" };
 const paint = (v) => { document.body.dataset.v = v; $("meta[name=theme-color]").content = INK[v]; };
-const TABS = [["vandaag", "Vandaag"], ["fotos", "Foto's"], ["polls", "Lijstjes"], ["merch", "Merch"], ["weekend", "Weekend"], ["spel", "Spel"], ["upload", "Uploaden"]];
+const TABS = [["vandaag", "Vandaag"], ["fotos", "Foto's"], ["polls", "Lijstjes"], ["merch", "Merch"], ["weekend", "Weekend"], ["vakantie", "Vakantie"], ["spel", "Spel"], ["upload", "Uploaden"]];
 
+const tas = (v) => (sub[v] === "locatie" ? api(GOK[v][0]) : api("pack", { list: v }));
 const loaders = {
-  vandaag: async () => ({ kies: await api("kies_home").catch(() => null) }), kies: async () => { const r = await api("kies_home"); await kiesLaden(true); return r; }, fotos: async () => { await loadPhotos(); return {}; }, polls: () => api("polls"), merch: async () => { const r = await api("merch"); r.merch.forEach((m) => fresh(m.photo)); return r; },
+  vandaag: async () => { const [kies, vak] = await Promise.all(["kies_home", GOK.vakantie[0]].map((a) => api(a).catch(() => null))); return { kies, vak }; }, kies: async () => { const r = await api("kies_home"); await kiesLaden(true); return r; }, fotos: async () => { await loadPhotos(); return {}; }, polls: () => api("polls"), merch: async () => {
+    const [r, home] = await Promise.all([api("merch"), api("home")]), al = home.albums.find((a) => a.name.toLowerCase() === "merch");
+    const o = al ? await api("photos", { album: al.id, sort: "taken", limit: 200 }) : { total: 0, photos: [] };
+    r.merch.forEach((m) => fresh(m.photo)); return { ...r, oud: o.photos.map(fresh), oudN: o.total, oudId: al?.id };
+  },
   spel: () => api("spel_home"),
   upload: async () => ({ left: await Rij.left(S?.me.id ?? (await api("home")).me.id) }),
-  weekend: () => (weekendTab === "locatie" ? api("guesses") : api("pack", { list: packList })),
+  weekend: () => tas("weekend"), vakantie: () => tas("vakantie"),
 };
 let run = 0;
 async function go(v = view) {
@@ -100,7 +107,7 @@ async function fill() {
   const n = (p) => [...(p.id + S.today)].reduce((a, c) => (a * 31 + c.charCodeAt()) >>> 0, 7);
   pool.sort((a, b) => n(a) - n(b));
 }
-const deal = () => { S.pool = pool; used = 0; at = pool.length ? (Math.max(0, TABS.findIndex(([k]) => k === view)) * 17 + (weekendTab === "paklijst" ? 11 : 0) + (packList === "vakantie" ? 5 : 0)) % pool.length : 0; };
+const deal = () => { S.pool = pool; used = 0; at = pool.length ? (Math.max(0, TABS.findIndex(([k]) => k === view)) * 17 + (["paklijst", "oud"].includes(sub[view]) ? 11 : 0)) % pool.length : 0; };
 const next = () => (used < pool.length ? pool[(at + used++) % pool.length] : null);
 const shot = (p, cls, big) => h`<button class="${cls}" data-a="open" data-id="${p.id}" data-src="pool">${img(p, big)}</button>`;
 const full = () => { const p = next(); return p && h`<figure class="full">${shot(p, "", true)}<figcaption>${p.caption || who(p.uploader)}${p.taken && `, ${p.taken.slice(0, 4)}`}</figcaption></figure>`; };
@@ -113,7 +120,7 @@ const framed = (p, id) => h`<div><button class="frame" data-a="open" data-id="${
 
 const screens = {
   vandaag() {
-    const w = S.winners[0], tops = Array.from({ length: 6 }, thumb), old = Array.from({ length: 6 }, next).filter(Boolean), order = [...S.day].sort((a, b) => b.likes - a.likes);
+    const w = S.winners[0], tops = Array.from({ length: 7 }, thumb), wd = S.weekend && days(S.weekend) >= 0 ? days(S.weekend) : 1e9, vd = S.holiday && days(S.holiday) >= 0 ? days(S.holiday) : 1e9, eerst = vd < wd ? "vakantie" : "weekend", old = Array.from({ length: 6 }, next).filter(Boolean), order = [...S.day].sort((a, b) => b.likes - a.likes);
     const ev = [["weekend", "lustrumweekend"], ["holiday", "vakantie"]].filter(([k]) => S[k] && days(S[k]) >= 0).map(([k, t]) => (days(S[k]) ? `Nog ${plural(days(S[k]), "dag", "dagen")} tot ${k === "weekend" ? "het" : "de"} ${t}` : `Vandaag begint ${k === "weekend" ? "het" : "de"} ${t}`)).join(". ");
     return h`${wall(h`Foto van<br>vandaag`, ev || dt(S.today, { weekday: "long", day: "numeric", month: "long" }), {
       btn: h`<button class="t" data-a="settings">${S.me.name}</button>`,
@@ -125,8 +132,9 @@ const screens = {
       ${S.unsorted > 0 && h`<button class="todo" data-a="sort">${tops.shift()}<span><b>${plural(S.unsorted, "foto", "foto's")} zonder album</b><span class="mut">Even helpen sorteren?</span></span></button>`}
       ${red() && D.kies?.todo > 0 && h`<a class="todo" href="#kies">${tops.shift()}<span><b>${plural(D.kies.todo, "foto", "foto's")} kiezen</b><span class="mut">Welke gaan in het boek, welke zijn leuk voor de app?</span></span></a>`}
       ${S.openPolls > 0 && h`<a class="todo" href="#polls">${tops.shift()}<span><b>${plural(S.openPolls, "lijstje", "lijstjes")} te gaan</b><span class="mut">Je moet nog stemmen</span></span></a>`}
-      ${!S.guessed && !S.locDone && h`<button class="todo" data-a="tab" data-id="locatie">${tops.shift()}<span><b>Waar gaan we heen?</b><span class="mut">Jouw gok ontbreekt nog</span></span></button>`}
-      <button class="todo" data-a="tab" data-id="paklijst">${tops.shift()}<span><b>Tas inpakken</b></span></button></section>
+      ${!S.guessed && !S.locDone && h`<button class="todo" data-a="tab" data-w="weekend" data-id="locatie">${tops.shift()}<span><b>Waar is het weekend?</b><span class="mut">Jouw gok ontbreekt nog</span></span></button>`}
+      ${D.vak && !D.vak.mine && !D.vak.answer && !D.vak.locked && h`<button class="todo" data-a="tab" data-w="vakantie" data-id="locatie">${tops.shift()}<span><b>Waar gaat de vakantie heen?</b><span class="mut">Jouw gok ontbreekt nog</span></span></button>`}
+      <button class="todo" data-a="tab" data-w="${eerst}" data-id="paklijst">${tops.shift()}<span><b>Tas inpakken</b><span class="mut">Voor ${eerst === "weekend" ? "het weekend" : "de vakantie"}</span></span></button></section>
       ${old.length > 5 && h`<section class="stack"><h2>Weet je nog?</h2><div class="grid mix">${old.map((p) => shot(p, "tile"))}</div></section>`}
       <section class="stack"><h2>Het boek tot nu toe</h2><div class="nums"><div><b>${S.total}</b>foto's</div><div><b>${S.total - S.unsorted}</b>gesorteerd</div><div><b>${S.chosen}</b>gekozen</div></div>
       ${S.total > 0 && h`<p class="mut">Grootste leveranciers: ${S.members.filter((m) => m.photos).sort((a, b) => b.photos - a.photos).slice(0, 3).map((m) => `${m.name} (${m.photos})`).join(", ")}</p>`}</section>
@@ -161,30 +169,36 @@ const screens = {
   },
   merch() {
     const st = { idee: "Idee", shortlist: "Op de shortlist", maken: "Gaan we maken", nee: "Wordt het niet" };
-    return h`${wall("Merch", "Stem op wat je echt zou dragen", { btn: h`<button class="b" data-a="newmerch">Nieuw idee</button>`, strip: strip() })}<div class="in"><div class="rack">${D.merch.map((m, i) => h`${i > 0 && full()}<article class="idea">${m.photo?.g ? h`<img src="${m.photo.g}" alt="${m.title}" loading="lazy">` : h`<div class="blank" aria-hidden="true">${m.title}</div>`}
+    const oud = sub.merch === "oud", seg = h`<div class="seg">${[["ideeen", "Ideeën"], ["oud", "Oude merch"]].map(([k, t]) => h`<button data-a="tab" data-w="merch" data-id="${k}" ${pr(sub.merch === k)}>${t}</button>`)}</div>`;
+    if (oud) { S.oud = D.oud; return h`${wall("Merch", D.oudN ? `${plural(D.oudN, "foto", "foto's")} van wat we al hadden` : "Alles wat we al hadden", { btn: h`<button class="b" data-a="merchfoto">Foto's erbij</button>`, under: seg })}<div class="in">${uploads()}
+      ${D.oud.length ? h`<div class="rail">${D.oud.map((p) => h`<button data-a="open" data-id="${p.id}" data-src="oud">${img(p, true)}${(p.caption || p.taken) && h`<span>${p.caption || p.taken.slice(0, 4)}</span>`}</button>`)}${Array.from({ length: (4 - (D.oud.length % 4)) % 4 }, () => raw('<i aria-hidden="true"></i>'))}</div>${D.oudN > D.oud.length && h`<button class="b o" data-a="merchalles">Alle ${D.oudN} bekijken</button>`}`
+        : h`<section class="stack"><div class="rail leeg" aria-hidden="true"><i></i><i></i><i></i></div><h2>De kast is nog leeg</h2><p>Oude truien, petten, glazen: leg ze even op de grond, maak een foto en zet hem erbij.</p><button class="b" data-a="merchfoto">Zet er foto's in</button></section>`}</div>`; }
+    return h`${wall("Merch", "Stem op wat je echt zou dragen", { btn: h`<button class="b" data-a="newmerch">Nieuw idee</button>`, under: seg, strip: strip() })}<div class="in"><div class="rack">${D.merch.map((m, i) => h`${i > 0 && full()}<article class="idea">${m.photo?.g ? h`<img src="${m.photo.g}" alt="${m.title}" loading="lazy">` : h`<div class="blank" aria-hidden="true">${m.title}</div>`}
       <div class="row sp" style="flex-wrap:nowrap"><div class="grow"><h2>${m.title}</h2><p class="mut">${who(m.author)}${m.status !== "idee" && `, ${st[m.status].toLowerCase()}`}</p></div><button class="vote" data-a="merchvote" data-id="${m.id}" ${pr(m.mine)} aria-label="Stem op ${m.title}">${m.mine ? "♥" : "♡"} ${m.n}</button></div>${m.body && h`<p>${m.body}</p>`}
       ${(red() || m.author === S.me.id) && h`<div class="row">${red() && h`<select data-merch="${m.id}" id="ms-${m.id}" aria-label="Status van ${m.title}" style="width:auto">${opts(Object.entries(st), m.status)}</select>`}<button class="t mut" data-a="merchdel" data-id="${m.id}">Verwijderen</button></div>`}</article>`)}</div>
       ${!D.merch.length && h`<section class="stack"><h2>Nog geen ideeën</h2><p>Trui, sokken, bierglas, vlag. Een schets op een bierviltje is genoeg.</p></section>`}${D.merch.length < 3 && full()}</div>`;
   },
-  weekend() {
-    const seg = h`<div class="seg">${[["locatie", "Locatie"], ["paklijst", "Paklijst"]].map(([k, t]) => h`<button data-a="tab" data-id="${k}" ${pr(weekendTab === k)}>${t}</button>`)}</div>`;
-    if (weekendTab === "locatie") {
-      const open = !D.locked && !D.answer;
-      return h`${wall(D.answer ? `${D.answer}!` : "Waarheen?", D.answer ? "We gaan naar" : open ? `${D.n} van de ${S.members.length} hebben gegokt` : "Gokken is dicht, nog even wachten", { under: seg, strip: strip() })}<div class="in">
-        ${open && h`<section><form id="guess"><h2>${D.mine ? "Jouw gok" : "Doe je gok"}</h2><label>Plaats<input id="g-place" maxlength="80" required value="${D.mine?.place}"></label><label>Waarom daar? (mag leeg)<textarea id="g-why" rows="2" maxlength="300">${D.mine?.why}</textarea></label><button class="b">${D.mine ? "Gok aanpassen" : "Gok insturen"}</button></form></section>`}${full()}
-        <section><h2>Alle gokken</h2>${D.all ? D.all.map((g) => h`<div class="guess"><div class="row">${face(g.by)}<b class="grow">${g.place}</b>${g.correct && h`<span class="tag">Goed gegokt</span>`}</div><p class="mut">${who(g.by)}${g.why && `: ${g.why}`}</p>${adm() && D.answer && h`<button class="t" data-a="correct" data-id="${g.by}">${g.correct ? "Toch niet goed" : "Goed rekenen"}</button>`}</div>`) : h`<p style="padding-top:8px">Eerst zelf gokken, dan pas spieken.</p>`}</section>
-        ${adm() && h`<section><form id="answer"><h2>Voor de beheerder</h2><p class="mut">Zodra je de locatie opslaat, ziet iedereen het antwoord.</p><label>De echte locatie<input id="a-place" maxlength="80" value="${D.answer}"></label><div class="row"><button class="b">Onthullen</button>${!D.answer && h`<button type="button" class="b o" data-a="lock">${D.locked ? "Gokken weer openen" : "Gokken sluiten"}</button>`}</div></form></section>`}</div>`;
-    }
-    const cats = [...new Set(D.items.map((i) => i.category))], own = D.items.filter((i) => !i.shared), done = own.filter((i) => i.done).length;
-    return h`${wall("Inpakken", `${done} van ${own.length} zit in je tas`, { under: h`${seg}<div class="seg">${[["weekend", "Weekend"], ["vakantie", "Vakantie"]].map(([k, t]) => h`<button data-a="pack" data-id="${k}" ${pr(packList === k)}>${t}</button>`)}</div>`, strip: strip() })}<div class="in">
-      ${cats.map((c, i) => h`${i % 2 === 1 && full()}<section><h2>${c}</h2>${D.items.filter((i) => i.category === c).map((i) => h`<div class="item">${i.shared
-        ? h`<label><span class="grow">${i.name}<small>${i.claimed ? `${who(i.claimed)} neemt dit mee` : "Eén voor de hele groep"}</small></span></label>${(!i.claimed || i.claimed === S.me.id) && h`<button class="t" data-a="claim" data-id="${i.id}">${i.claimed ? "Toch niet" : "Neem ik mee"}</button>`}`
-        : h`<label><input type="checkbox" data-check="${i.id}" id="c-${i.id}" ${raw(i.done ? "checked" : "")}><span class="${i.done ? "done" : ""}">${i.name}${i.private && h`<small>Alleen voor jou</small>`}</span></label>`}
-        ${(i.by === S.me.id || red()) && h`<button class="t mut" data-a="packdel" data-id="${i.id}" aria-label="${i.name} weghalen">Weg</button>`}</div>`)}</section>`)}
-      <section><form id="packadd"><h2>Iets toevoegen</h2><label>Wat moet er mee?<input id="p-name" maxlength="100" required></label><label>Kopje<input id="p-cat" list="cats" maxlength="40" placeholder="Overig"><datalist id="cats">${cats.map((c) => h`<option value="${c}">`)}</datalist></label>
-      <label>Voor wie<select id="p-for">${opts([["all", "Iedereen neemt het zelf mee"], ["shared", "Eén neemt het mee voor de groep"], ["private", "Alleen op mijn lijst"]], "all")}</select></label><button class="b">Toevoegen</button></form></section></div>`;
-  },
+  weekend: () => reis("weekend"), vakantie: () => reis("vakantie"),
 };
+
+function reis(v) {
+  const seg = h`<div class="seg">${[["locatie", "Locatie"], ["paklijst", "Paklijst"]].map(([k, t]) => h`<button data-a="tab" data-w="${v}" data-id="${k}" ${pr(sub[v] === k)}>${t}</button>`)}</div>`;
+  if (sub[v] === "locatie") {
+    const open = !D.locked && !D.answer;
+    return h`${wall(D.answer ? `${D.answer}!` : "Waarheen?", D.answer ? "We gaan naar" : open ? `${D.n} van de ${S.members.length} hebben gegokt` : "Gokken is dicht, nog even wachten", { under: seg, strip: strip() })}<div class="in">
+      ${open && h`<section><form id="guess"><h2>${D.mine ? "Jouw gok" : "Doe je gok"}</h2><label>Plaats<input id="g-place" maxlength="80" required value="${D.mine?.place}"></label><label>Waarom daar? (mag leeg)<textarea id="g-why" rows="2" maxlength="300">${D.mine?.why}</textarea></label><button class="b">${D.mine ? "Gok aanpassen" : "Gok insturen"}</button></form></section>`}${full()}
+      <section><h2>Alle gokken</h2>${D.all ? D.all.map((g) => h`<div class="guess"><div class="row">${face(g.by)}<b class="grow">${g.place}</b>${g.correct && h`<span class="tag">Goed gegokt</span>`}</div><p class="mut">${who(g.by)}${g.why && `: ${g.why}`}</p>${adm() && D.answer && h`<button class="t" data-a="correct" data-id="${g.by}">${g.correct ? "Toch niet goed" : "Goed rekenen"}</button>`}</div>`) : h`<p style="padding-top:8px">Eerst zelf gokken, dan pas spieken.</p>`}</section>
+      ${adm() && h`<section><form id="answer"><h2>Voor de beheerder</h2><p class="mut">Zodra je de locatie opslaat, ziet iedereen het antwoord.</p><label>De echte locatie<input id="a-place" maxlength="80" value="${D.answer}"></label><div class="row"><button class="b">Onthullen</button>${!D.answer && h`<button type="button" class="b o" data-a="lock">${D.locked ? "Gokken weer openen" : "Gokken sluiten"}</button>`}</div></form></section>`}</div>`;
+  }
+  const cats = [...new Set(D.items.map((i) => i.category))], own = D.items.filter((i) => !i.shared), done = own.filter((i) => i.done).length;
+  return h`${wall("Inpakken", `${done} van ${own.length} zit in je tas`, { under: seg, strip: strip() })}<div class="in">
+    ${cats.map((c, i) => h`${i % 2 === 1 && full()}<section><h2>${c}</h2>${D.items.filter((i) => i.category === c).map((i) => h`<div class="item">${i.shared
+      ? h`<label><span class="grow">${i.name}<small>${i.claimed ? `${who(i.claimed)} neemt dit mee` : "Eén voor de hele groep"}</small></span></label>${(!i.claimed || i.claimed === S.me.id) && h`<button class="t" data-a="claim" data-id="${i.id}">${i.claimed ? "Toch niet" : "Neem ik mee"}</button>`}`
+      : h`<label><input type="checkbox" data-check="${i.id}" id="c-${i.id}" ${raw(i.done ? "checked" : "")}><span class="${i.done ? "done" : ""}">${i.name}${i.private && h`<small>Alleen voor jou</small>`}</span></label>`}
+      ${(i.by === S.me.id || red()) && h`<button class="t mut" data-a="packdel" data-id="${i.id}" aria-label="${i.name} weghalen">Weg</button>`}</div>`)}</section>`)}
+    <section><form id="packadd"><h2>Iets toevoegen</h2><label>Wat moet er mee?<input id="p-name" maxlength="100" required></label><label>Kopje<input id="p-cat" list="cats" maxlength="40" placeholder="Overig"><datalist id="cats">${cats.map((c) => h`<option value="${c}">`)}</datalist></label>
+    <label>Voor wie<select id="p-for">${opts([["all", "Iedereen neemt het zelf mee"], ["shared", "Eén neemt het mee voor de groep"], ["private", "Alleen op mijn lijst"]], "all")}</select></label><button class="b">Toevoegen</button></form></section></div>`;
+}
 
 /* ---------- kiezen voor boek en app ---------- */
 // Eén tik per foto. Opslaan gebeurt op de achtergrond, in groepjes; wat nog niet weg is, overleeft een herstart.
@@ -342,7 +356,7 @@ async function pump() {
     (async () => {
       for (let t = 0; ; t++) { if (!navigator.onLine) await new Promise((ok) => addEventListener("online", ok, { once: true })); try { x.st = await send(x); if (x.k) Rij.done(x.k); break; } catch (e) { x.got = 0; if (e.final || t >= (e.net || /verbinding/.test(e.message) ? 8 : 2) || !token) { x.st = "fout"; x.err = e.message; x.final = e.final; break; } await new Promise((r) => setTimeout(r, Math.min(60000, 1500 * 3 ** t))); } }
       Q.running--; showUp(); pump();
-      if (!Q.running && !Q.items.some((i) => i.st === "wacht")) { lock?.release?.().catch(() => {}); lock = null; if (S && Q.items.some((i) => i.k) && !Q.items.some((i) => i.k && i.st === "fout" && !i.final)) Rij.clear(S.me.id); if (S && ["vandaag", "fotos", "upload"].includes(view)) go(); }
+      if (!Q.running && !Q.items.some((i) => i.st === "wacht")) { lock?.release?.().catch(() => {}); lock = null; if (S && Q.items.some((i) => i.k) && !Q.items.some((i) => i.k && i.st === "fout" && !i.final)) Rij.clear(S.me.id); if (S && ["vandaag", "fotos", "upload", "merch"].includes(view)) go(); }
     })();
   }
   showUp();
@@ -500,8 +514,10 @@ const A = {
   },
   async undo() { const u = undo.pop(); if (!u) return; for (const x of u) x.app ? await setApp(x.ids, x.app) : await api("photo_edit", x); toast("Teruggezet."); return go(); },
   sort: () => { F = { ...F, album: "geen", person: "", uploader: "", year: "", book: "", app: "", q: "" }; P.photos = []; if (view === "fotos") return go(); location.hash = "fotos"; },
-  tab: (d) => { weekendTab = d.id; store.set("tab", d.id); if (view === "weekend") return go(); location.hash = "weekend"; },
-  pack: (d) => { packList = d.id; store.set("pack", d.id); return go(); },
+  tab: (d) => { const w = d.w; sub[w] = d.id; if (w !== "merch") store.set("sub-" + w, d.id); if (view === w) return w === "merch" ? draw() : go(); location.hash = w; },
+  // Oude merch gaat naar het album Merch, hetzelfde als de map Merch in Drive.
+  async merchfoto() { const i = $("#pick"), { id } = D.oudId ? { id: D.oudId } : await api("album_add", { name: "Merch" }); i.value = ""; i.onchange = () => enqueue(i.files, id); i.click(); },
+  merchalles: () => { F = { ...F, album: D.oudId, person: "", uploader: "", year: "", book: "", app: "", q: "" }; P.photos = []; location.hash = "fotos"; },
   album: (d) => { F.album = d.id === "alles" ? "" : d.id; return refilter(); }, clear: () => { F = { album: "", person: "", uploader: "", year: "", book: "", app: "", q: "", sort: F.sort }; return refilter(); },
   async more() { await loadPhotos(true); draw(); },
   select: () => { picked = picked ? null : new Set(); hot = null; draw(); }, pickall: () => { P.photos.forEach((p) => picked.add(p.id)); showPick(); }, picknone: () => { picked = new Set(); showPick(); },
@@ -538,7 +554,7 @@ const A = {
     $("#nm", s).onsubmit = async (e) => { e.preventDefault(); const b = $(".b", s); b.disabled = true; try { const f = $("#nm-f").files[0], x = f && { file: f, got: 0 }; if (x) await send(x, "merch"); await api("merch_add", { title: $("#nm-t").value, body: $("#nm-b").value, photo: x?.id ?? null }); s.close(); go(); } catch (y) { toast(y.message); b.disabled = false; } };
   }),
   async claim(d) { await api("pack_claim", { id: d.id }); go(); }, async packdel(d) { await api("pack_delete", { id: d.id }); go(); },
-  async lock() { await api("loc_admin", { locked: !D.locked }); go(); }, async correct(d) { await api("loc_admin", { correct: d.id }); go(); },
+  async lock() { await api(GOK[view][2], { locked: !D.locked }); go(); }, async correct(d) { await api(GOK[view][2], { correct: d.id }); go(); },
   async settings() { const g = await api("kies_gezicht_wie").catch(() => null); sheet({ title: S.me.name, body: h`${adm() && h`<div class="stack"><h3>Clubgenoten uitnodigen</h3><p>Wie deze link opent, kiest zijn naam en een eigen pincode.</p><input id="inv" readonly value="${location.origin + location.pathname}#code=${S.code}" aria-label="Uitnodigingslink"><button class="b" id="copy">Kopieer link</button></div>
     <form id="dates"><h3>Datums voor het aftellen</h3><label>Lustrumweekend<input type="date" id="d-w" value="${S.weekend}"></label><label>Vakantie<input type="date" id="d-h" value="${S.holiday}"></label><button class="b o">Opslaan</button></form>
     <div><h3>Leden</h3><p class="mut">De redactie kiest foto's voor het boek en mag alles opruimen.</p>${S.members.filter((m) => m.id !== S.me.id).map((m) => h`<div class="item"><span class="grow">${m.name}</span><select data-role="${m.id}" aria-label="Rol van ${m.name}" style="width:auto">${opts([["lid", "Lid"], ["redactie", "Redactie"], ["beheer", "Beheerder"]], m.role)}</select><button class="t" data-reset="${m.id}">Nieuwe pin</button></div>`)}</div>
@@ -614,7 +630,7 @@ addEventListener("change", async (e) => {
   } catch (x) { toast(x.message); go(); }
 });
 addEventListener("submit", async (e) => {
-  const f = { quote: () => api("spel_quote_add", { body: $("#q-body").value, said: $("#q-said").value, context: $("#q-ctx").value }), guess: () => api("guess", { place: $("#g-place").value, why: $("#g-why").value }), answer: () => api("loc_admin", { answer: $("#a-place").value }), packadd: () => api("pack_add", { list: packList, name: $("#p-name").value, category: $("#p-cat").value, shared: $("#p-for").value === "shared", private: $("#p-for").value === "private" }) }[e.target.id];
+  const f = { quote: () => api("spel_quote_add", { body: $("#q-body").value, said: $("#q-said").value, context: $("#q-ctx").value }), guess: () => api(GOK[view][1], { place: $("#g-place").value, why: $("#g-why").value }), answer: () => api(GOK[view][2], { answer: $("#a-place").value }), packadd: () => api("pack_add", { list: view, name: $("#p-name").value, category: $("#p-cat").value, shared: $("#p-for").value === "shared", private: $("#p-for").value === "private" }) }[e.target.id];
   if (e.target.id === "vform") { e.preventDefault(); const p = L[cur], c = $("#v-cap").value, d = $("#v-date").value; try { const same = d === (p.taken?.slice(0, 10) ?? ""), tk = same ? p.taken : d ? d + "T12:00:00" : null; await change({ caption: c, ...(same ? {} : { taken: tk }) }); p.caption = c; p.taken = tk; $("#vform").reset(); viewer(cur); toast("Opgeslagen."); } catch (x) { toast(x.message); } return; }
   if (!f) return; e.preventDefault(); try { await f(); e.target.reset(); toast("Opgeslagen."); go(); } catch (x) { toast(x.message); }
 });
