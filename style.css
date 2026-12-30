@@ -138,16 +138,16 @@ body:has(.side) .tile[aria-pressed=true]{outline:5px solid var(--k);outline-offs
 .selbar.side{width:400px;gap:9px}.side .alb{display:block;columns:2;column-gap:12px;margin-inline:-6px}.side .alb button{width:100%;margin:0;padding:0 6px;min-height:31px;gap:7px;font-size:16px;break-inside:avoid}
 body:has(.side) main{padding-right:400px}body:has(.side) #toast{right:416px}
 /* kiezen: de foto vult het scherm, knoppen binnen duimbereik */
-[data-v=kies]{--c:#ff9f9a;--k:#5b0a1f}.tile em .ap{background:#24400a;color:#fff}
+[data-v=kies]{--c:#ff9f9a;--k:#5b0a1f}
 .kop select{border-color:currentColor!important;font-weight:700}
 .kies{height:calc(100dvh - 58px - env(safe-area-inset-bottom));display:grid;grid-template-rows:auto 1fr auto auto;background:var(--ink)}body[data-v=kies] main:has(.kies){padding-bottom:0}
 .kies header{display:flex;align-items:center;gap:16px;padding:calc(6px + env(safe-area-inset-top)) 16px 6px;background:var(--c);color:var(--k)}.kies header .kop{flex:1}.kies header select{min-height:44px;border:0!important}.kies header .t:disabled{opacity:.4}
 .kies .foto{overflow:hidden;min-height:0;height:100%;width:100%}.kies .foto img{width:100%;height:100%;object-fit:contain;display:block}.kies .noimg{color:#fff}
 .uitleg{display:flex;justify-content:space-between;gap:12px;color:#fff;font-size:15px;padding:8px 16px;min-height:38px}
-.keus{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding-top:3px;background:#fff}.keus button{min-height:62px;font:900 27px/1 var(--big);letter-spacing:-.015em;padding-bottom:4px}.keus kbd{display:none}
-.k-geen{background:var(--soft)}.k-app{background:#cdf25a;color:#24400a}.k-boek{background:#ffe35a;color:#b3100b}.k-allebei{background:var(--k);color:#fff}.keus [aria-pressed=true]::before{content:"✓ "}
-@media(min-width:800px){.kies{height:calc(100dvh - 56px)}body[data-v=kies] main:has(.kies){padding:56px 0 0}.keus{grid-template-columns:repeat(4,1fr)}.kies header select{max-width:340px}}
-@media(pointer:fine){.keus kbd{display:inline-block;margin-left:10px;vertical-align:4px}.k-allebei kbd{background:#ffffff40}}
+.keus{display:grid;grid-template-columns:1fr 1fr 1fr;gap:3px;padding-top:3px;background:#fff}.keus button{min-height:62px;font:900 27px/1 var(--big);letter-spacing:-.015em;padding-bottom:4px}.keus kbd{display:none}
+.k-nee{background:var(--soft)}.k-misschien{background:#ffe35a;color:#b3100b}.k-ja{background:var(--k);color:#fff}.keus [aria-pressed=true]::before{content:"✓ "}
+@media(min-width:800px){.kies{height:calc(100dvh - 56px)}body[data-v=kies] main:has(.kies){padding:56px 0 0}.kies header select{max-width:340px}}
+@media(pointer:fine){.keus kbd{display:inline-block;margin-left:10px;vertical-align:4px}.k-ja kbd{background:#ffffff40}}
 a.t{display:inline-flex;align-items:center}
 
 /* thema's: elk scherm een eigen wereld. Tekeningen staan in thema/ */

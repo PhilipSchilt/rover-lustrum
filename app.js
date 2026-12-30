@@ -12,7 +12,7 @@ const h = (s, ...v) => raw(s.reduce((a, x, i) => a + val(v[i - 1]) + x));
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem("rover." + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem("rover." + k, JSON.stringify(v)); } catch { /* vol of geblokkeerd */ } } };
 
 let token = store.get("token", ""), S = null, view = "vandaag", D = {}, code = "";
-let F = { album: "", person: "", uploader: "", year: "", book: "", app: "", sort: "taken", q: "" }, P = { total: 0, photos: [] }, picked = null, cur = -1;
+let F = { album: "", person: "", uploader: "", year: "", book: "", sort: "taken", q: "" }, P = { total: 0, photos: [] }, picked = null, cur = -1;
 // Weekend en Vakantie zijn hetzelfde scherm met elk een eigen gokronde en paklijst. Merch heeft ideeën en oude merch.
 const sub = { weekend: store.get("sub-weekend", "locatie"), vakantie: store.get("sub-vakantie", "voorspel"), merch: "" };
 if (sub.vakantie === "locatie") sub.vakantie = "voorspel";
@@ -136,7 +136,7 @@ const screens = {
       ${adm() && !S.drive && h`<button class="todo" data-a="drive"><span><b>Koppel je Google Drive</b><span class="mut">Tot die tijd kan niemand foto's uploaden</span></span></button>`}
       <button class="todo" data-a="upload">${tops.shift()}<span><b>Gooi je foto's erin</b><span class="mut">Voor het boek, uit je fotorol en niet uit WhatsApp</span></span></button>
       ${S.unsorted > 0 && h`<button class="todo" data-a="sort">${tops.shift()}<span><b>${plural(S.unsorted, "foto", "foto's")} zonder album</b><span class="mut">Even helpen sorteren?</span></span></button>`}
-      ${red() && D.kies?.todo > 0 && h`<a class="todo" href="#kies">${tops.shift()}<span><b>${plural(D.kies.todo, "foto", "foto's")} kiezen</b><span class="mut">Welke gaan in het boek, welke zijn leuk voor de app?</span></span></a>`}
+      ${red() && D.kies?.todo > 0 && h`<a class="todo" href="#kies">${tops.shift()}<span><b>${plural(D.kies.todo, "foto", "foto's")} kiezen</b><span class="mut">Welke gaan in het boek?</span></span></a>`}
       ${S.openPolls > 0 && h`<a class="todo" href="#polls">${tops.shift()}<span><b>${plural(S.openPolls, "lijstje", "lijstjes")} te gaan</b><span class="mut">Je moet nog stemmen</span></span></a>`}
       ${!S.guessed && !S.locDone && h`<button class="todo" data-a="tab" data-w="weekend" data-id="locatie">${tops.shift()}<span><b>Waar is het weekend?</b><span class="mut">Jouw gok ontbreekt nog</span></span></button>`}
       ${vv > 0 && h`<button class="todo" data-a="tab" data-w="vakantie" data-id="vragen">${tops.shift()}<span><b>${plural(vv, "vakantievraag", "vakantievragen")}</b><span class="mut">Je moet nog stemmen</span></span></button>`}
@@ -157,11 +157,10 @@ const screens = {
         <select id="f-year" aria-label="Jaar" ${on("year")}>${opts([["", "Jaar"], ...S.years.map((y) => [y, y])], F.year)}</select>
         <select id="f-uploader" aria-label="Geüpload door" ${on("uploader")}>${opts([["", "Van wie"], ...S.members.map((m) => [m.id, "Van " + m.name])], F.uploader)}</select>
         <select id="f-book" aria-label="Keuze voor het boek" ${on("book")}>${opts([["", "Boek"], ["nieuw", "Nog te kiezen"], ["ja", "In het boek"], ["misschien", "Misschien"], ["nee", "Niet in het boek"]], F.book)}</select>
-        <select id="f-app" aria-label="Keuze voor de app" ${on("app")}>${opts([["", "App"], ["nieuw", "Nog te kiezen"], ["ja", "Leuk voor de app"], ["nee", "Niet in de app"]], F.app)}</select>
         <select id="f-sort" aria-label="Volgorde">${opts([["taken", "Nieuwste eerst"], ["oud", "Oudste eerst"], ["nieuw", "Laatst geüpload"], ["likes", "Meeste stemmen"]], F.sort)}</select>
         <input id="f-q" type="search" placeholder="Zoeken" aria-label="Zoek in bijschriften" value="${F.q}"></div>
       <div class="row sp"><span>${plural(P.total, "foto", "foto's")}${n > 0 && h` <button class="t" data-a="clear">Filters wissen</button>`}</span><span class="row">${P.total > 0 && h`<button class="t" data-a="select">${picked ? "Klaar" : "Selecteren"}</button>`}</span></div>
-      ${P.photos.length ? h`<div class="grid ${picked ? "" : "mix"}">${P.photos.map((p) => h`<button class="tile" data-a="tile" data-id="${p.id}" ${picked && pr(picked.has(p.id))}>${img(p)}<em>${p.book === "ja" && h`<span class="bk">Boek</span>`}${p.app === "ja" && h`<span class="ap">App</span>`}${p.likes > 0 && h`<span>♥ ${p.likes}</span>`}${p.w && Math.max(p.w, p.h) < 1700 && h`<span>klein</span>`}</em></button>`)}</div>`
+      ${P.photos.length ? h`<div class="grid ${picked ? "" : "mix"}">${P.photos.map((p) => h`<button class="tile" data-a="tile" data-id="${p.id}" ${picked && pr(picked.has(p.id))}>${img(p)}<em>${p.book === "ja" && h`<span class="bk">Boek</span>`}${p.likes > 0 && h`<span>♥ ${p.likes}</span>`}${p.w && Math.max(p.w, p.h) < 1700 && h`<span>klein</span>`}</em></button>`)}</div>`
         : h`<div class="stack" style="padding:24px 0;justify-items:start"><h2>${S.total ? "Geen foto's met deze filters" : "Nog leeg"}</h2><p>${S.total ? "Wis een filter om meer te zien." : "Zet je foto's erop vanuit je fotorol. Via WhatsApp worden ze te klein om te drukken."}</p></div>`}
       ${P.photos.length < P.total && h`<button class="b o" data-a="more">Meer laden</button>`}</section></div>`;
   },
@@ -273,9 +272,8 @@ function reis(v) {
 
 /* ---------- kiezen voor boek en app ---------- */
 // Eén tik per foto. Opslaan gebeurt op de achtergrond, in groepjes; wat nog niet weg is, overleeft een herstart.
-const K = { l: [], i: 0, album: "", skip: new Set(), out: store.get("kies", []), busy: null, end: false }, KEUS = { allebei: ["ja", "ja"], boek: ["ja", "nee"], app: ["nee", "ja"], geen: ["nee", "nee"] };
+const K = { l: [], i: 0, album: "", skip: new Set(), out: store.get("kies", []).map(({ id, book }) => ({ id, book })), busy: null, end: false }, KEUS = { nee: "Niet in het boek", misschien: "Misschien", ja: "In het boek" };
 let kiesN = 0, kt; // verandert als er gekozen is, dan worden de foto's in de app opnieuw geladen
-const setApp = async (ids, app) => { for (let i = 0; i < ids.length; i += 500) await api("kies_set", { items: ids.slice(i, i + 500).map((id) => ({ id, app })) }); kiesN++; };
 async function kiesOpslaan() {
   clearTimeout(kt); if (K.busy) { await K.busy; if (!K.out.length) return; }
   if (!K.out.length || !token) return;
@@ -291,24 +289,24 @@ async function kiesLaden(opnieuw) {
 }
 const kiesVooruit = () => K.l.slice(K.i + 1, K.i + 5).forEach((p) => { if (p.g) new Image().src = p.g; });
 function kiesZet(k) {
-  const p = K.l[K.i]; if (!p || !KEUS[k]) return; const nieuw = p.app === "nieuw" || p.book === "nieuw"; [p.book, p.app] = KEUS[k];
-  K.out = [...K.out.filter((x) => x.id !== p.id), { id: p.id, book: p.book, app: p.app }]; store.set("kies", K.out); clearTimeout(kt); kt = setTimeout(kiesOpslaan, 700);
+  const p = K.l[K.i]; if (!p || !KEUS[k]) return; const nieuw = p.book === "nieuw"; p.book = k;
+  K.out = [...K.out.filter((x) => x.id !== p.id), { id: p.id, book: k }]; store.set("kies", K.out); clearTimeout(kt); kt = setTimeout(kiesOpslaan, 700);
   if (nieuw) { D.todo--; if (D.albums[p.album ?? "geen"]) D.albums[p.album ?? "geen"]--; } K.i++; kiesLaden(); kiesVooruit(); draw();
 }
 screens.kies = () => {
   if (!red()) return h`${wall("Kiezen", "Alleen voor de redactie")}<div class="in"><section><p>De commissie kiest welke foto's in het boek en op de schermen komen. Met een hartje laat je zien wat jij de beste vindt.</p></section></div>`;
-  const p = K.l[K.i], keus = p && p.app !== "nieuw" && p.book !== "nieuw" && Object.keys(KEUS).find((k) => KEUS[k][0] === p.book && KEUS[k][1] === p.app);
+  const p = K.l[K.i], keus = p?.book;
   const sel = h`<select id="k-album" aria-label="Album">${opts([["", `Alle foto's (${D.todo})`], ...(D.albums.geen ? [["geen", `Zonder album (${D.albums.geen})`]] : []), ...S.albums.filter((a) => D.albums[a.id] || K.album === a.id).map((a) => [a.id, `${a.name} (${D.albums[a.id] ?? 0})`])], K.album)}</select>`;
-  if (!p) return h`${wall(D.total ? "Alles gekozen" : "Nog geen foto's", D.total ? `${D.book} voor het boek, ${D.app} voor de app` : "Upload eerst wat", { under: h`<div class="kop">${sel}</div>` })}<div class="in"><section class="stack">
+  if (!p) return h`${wall(D.total ? "Alles gekozen" : "Nog geen foto's", D.total ? `${D.book} voor het boek` : "Upload eerst wat", { under: h`<div class="kop">${sel}</div>` })}<div class="in"><section class="stack">
     ${K.skip.size > 0 ? h`<p>Je hebt er ${K.skip.size} overgeslagen.</p><button class="b" data-a="kiesagain">Alsnog bekijken</button>` : D.total > 0 && h`<p>${K.album ? "Dit album is klaar." : "Elke foto heeft een keuze."} Van gedachten veranderd? Dat kan altijd bij Foto's.</p>`}<div class="row">${K.i > 0 && h`<button class="t" data-a="kiesback">Vorige foto</button>`}<a class="t" href="#fotos">Naar alle foto's</a></div></section></div>`;
   return h`<div class="kies"><header><div class="kop">${sel}</div><button class="t" data-a="kiesback" ${raw(K.i ? "" : "disabled")}>Vorige</button><button class="t" data-a="kiesskip">Overslaan</button></header>
     <button class="foto" data-a="kiesgroot" aria-label="Foto groot bekijken">${img(p, true)}</button>
     <p class="uitleg"><span>${dt(p.taken) || "Datum onbekend"}, van ${who(p.uploader)}${p.likes > 0 && `, ♥ ${p.likes}`}</span><span>${K.fout ? "Nog niet opgeslagen, we proberen het opnieuw" : p.book === "ja" ? "Staat al in het boek" : p.book === "misschien" ? "Misschien voor het boek" : p.w && Math.max(p.w, p.h) < 1700 ? "Klein bestand" : ""}</span></p>
-    <div class="keus">${[["geen", "Geen van beide", "X"], ["app", "Alleen app", "A"], ["boek", "Alleen boek", "B"], ["allebei", "Boek en app", "↵"]].map(([k, t, l]) => h`<button data-a="kies" data-id="${k}" class="k-${k}" ${pr(keus === k)}>${t}<kbd>${l}</kbd></button>`)}</div></div>`;
+    <div class="keus">${[["nee", KEUS.nee, "N"], ["misschien", KEUS.misschien, "M"], ["ja", KEUS.ja, "J"]].map(([k, t, l]) => h`<button data-a="kies" data-id="${k}" class="k-${k}" ${pr(keus === k)}>${t}<kbd>${l}</kbd></button>`)}</div></div>`;
 };
 addEventListener("keydown", (e) => {
   if (view !== "kies" || !S || $("#viewer").open || $("#sheet").open || e.ctrlKey || e.metaKey || e.altKey || e.repeat || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-  const f = { x: () => kiesZet("geen"), a: () => kiesZet("app"), b: () => kiesZet("boek"), enter: () => kiesZet("allebei"), arrowleft: () => A.kiesback(), arrowright: () => A.kiesskip() }[e.key.toLowerCase()]; if (f && red()) { e.preventDefault(); f(); }
+  const f = { n: () => kiesZet("nee"), m: () => kiesZet("misschien"), j: () => kiesZet("ja"), enter: () => kiesZet("ja"), arrowleft: () => A.kiesback(), arrowright: () => A.kiesskip() }[e.key.toLowerCase()]; if (f && red()) { e.preventDefault(); f(); }
 });
 addEventListener("visibilitychange", () => { if (document.hidden) kiesOpslaan(); }); addEventListener("online", () => kiesOpslaan());
 
@@ -361,7 +359,7 @@ function uitslag() {
 
 /* ---------- foto's laden en bekijken ---------- */
 const filt = () => Object.fromEntries(Object.entries(F).filter(([, v]) => v !== ""));
-async function loadPhotos(more) { const r = await api(F.app ? "kies_list" : "photos", { ...filt(), offset: more ? P.photos.length : 0, limit: more ? (wide() ? 200 : 60) : Math.max(wide() ? 120 : 60, Math.min(200, P.photos.length)) }); r.photos.forEach(fresh); P = { total: r.total, photos: more ? [...P.photos, ...r.photos.filter((x) => !P.photos.some((y) => y.id === x.id))] : r.photos }; keep(); }
+async function loadPhotos(more) { const r = await api("photos", { ...filt(), offset: more ? P.photos.length : 0, limit: more ? (wide() ? 200 : 60) : Math.max(wide() ? 120 : 60, Math.min(200, P.photos.length)) }); r.photos.forEach(fresh); P = { total: r.total, photos: more ? [...P.photos, ...r.photos.filter((x) => !P.photos.some((y) => y.id === x.id))] : r.photos }; keep(); }
 const refilter = () => { P = { total: 0, photos: [] }; if (picked) picked = new Set(); return go("fotos"); };
 
 const merchdt = (p) => { const w = p.wanneer || p.taken?.slice(0, 4) || ""; return w.length < 5 ? w : dt(w.length < 10 ? w + "-01" : w, { month: "long", year: "numeric", ...(w.length > 9 && { day: "numeric" }) }); };
@@ -372,7 +370,7 @@ function viewer(i) {
   const mine = p.uploader === S.me.id, can = mine || red();
   v.innerHTML = h`<div class="pic">${p.g ? h`<img src="${p.g}" alt="${p.caption || "Foto van " + who(p.uploader)}">` : h`<span class="noimg">Van dit bestandstype kan de app geen voorbeeld laten zien. Het origineel is wel bewaard.</span>`}<button class="x" data-a="vclose" aria-label="Sluiten">×</button>${i > 0 && h`<button class="nv" data-a="vprev" aria-label="Vorige">‹</button>`}${i < L.length - 1 && h`<button class="nv n" data-a="vnext" aria-label="Volgende">›</button>`}</div>
   <div class="in"><div class="row sp"><div class="grow"><b>${p.wanneer ? `Merch van ${merchdt(p)}` : dt(p.taken) || "Datum onbekend"}</b><p class="mut">Van ${who(p.uploader)}. ${print(p)}</p></div><button class="like" data-a="like" data-id="${p.id}" ${pr(p.liked)}>${p.liked ? "♥" : "♡"} ${p.likes}</button></div>
-  ${red() && h`<div class="stack" style="gap:6px"><h3>In het boek?</h3><div class="chips wrap">${[["ja", "Ja"], ["misschien", "Misschien"], ["nee", "Nee"]].map(([k, t]) => h`<button class="chip" data-a="vbook" data-id="${k}" ${pr(p.book === k)}>${t}</button>`)}</div></div><div class="stack" style="gap:6px"><h3>Leuk voor de app?</h3><div class="chips wrap">${[["ja", "Ja"], ["nee", "Nee"]].map(([k, t]) => h`<button class="chip" data-a="vapp" data-id="${k}" ${pr(p.app === k)}>${t}</button>`)}</div></div>`}
+  ${red() && h`<div class="stack" style="gap:6px"><h3>In het boek?</h3><div class="chips wrap">${[["ja", "Ja"], ["misschien", "Misschien"], ["nee", "Nee"]].map(([k, t]) => h`<button class="chip" data-a="vbook" data-id="${k}" ${pr(p.book === k)}>${t}</button>`)}</div></div>`}
   <div class="stack" style="gap:6px"><h3>Album</h3><div class="chips wrap">${S.albums.map((a) => h`<button class="chip" data-a="valbum" data-id="${a.id}" ${pr(p.album === a.id)}>${a.name}</button>`)}<button class="chip" data-a="newalbum">Nieuw album</button></div></div>
   <div class="stack" style="gap:6px"><h3>Wie staan erop?</h3><div class="chips wrap">${S.members.map((m) => h`<button class="chip" data-a="vperson" data-id="${m.id}" ${pr(p.people.includes(m.id))}>${m.name}</button>`)}</div></div>
   <form id="vform"><label>Bijschrift<input id="v-cap" maxlength="300" value="${p.caption}" placeholder="Wat gebeurt hier?"></label><label>${p.wanneer === undefined ? "Datum" : "Foto gemaakt op"}<input id="v-date" type="date" value="${p.taken?.slice(0, 10)}"></label>${!p.exif && h`<p class="mut">In dit bestand zat geen opnamedatum. Controleer de datum even.</p>`}<button class="b">Opslaan</button></form>
@@ -384,7 +382,7 @@ async function change(p, action = "photo_edit") { await api(action, { ids: [L[cu
 
 function sheet(html, ready) { const s = $("#sheet"); s.innerHTML = h`<div class="stack"><div class="row sp"><h2 class="grow">${html.title}</h2><button class="t" data-a="sclose">Sluiten</button></div>${html.body}</div>`.raw; if (!s.open) s.showModal(); ready?.(s); return s; }
 const sure = (title, text, label) => new Promise((ok) => { const s = sheet({ title, body: h`<p>${text}</p><div class="row"><button class="b" id="yes">${label}</button><button class="b o" id="no">Annuleren</button></div>` }); let r = false; $("#yes", s).onclick = () => { r = true; s.close(); }; $("#no", s).onclick = () => s.close(); s.addEventListener("close", () => ok(r), { once: true }); });
-const selbar = () => (wide() ? sorteer() : h`<div class="selbar"><div class="chips"><b>${picked.size} gekozen</b><button class="chip" data-a="pickall">Alles in beeld</button>${picked.size > 0 && h`<button class="chip" data-a="bulk" data-id="album">Album</button><button class="chip" data-a="bulk" data-id="people">Personen</button>${red() && h`<button class="chip" data-a="bulk" data-id="book">Boek</button><button class="chip" data-a="bulk" data-id="app">App</button>`}<button class="chip" data-a="bulkdel">Verwijderen</button>`}</div></div>`);
+const selbar = () => (wide() ? sorteer() : h`<div class="selbar"><div class="chips"><b>${picked.size} gekozen</b><button class="chip" data-a="pickall">Alles in beeld</button>${picked.size > 0 && h`<button class="chip" data-a="bulk" data-id="album">Album</button><button class="chip" data-a="bulk" data-id="people">Personen</button>${red() && h`<button class="chip" data-a="bulk" data-id="book">Boek</button>`}<button class="chip" data-a="bulkdel">Verwijderen</button>`}</div></div>`);
 
 /* ---------- uploaden ---------- */
 function uploads() { return h`<div id="up">${upbox()}</div>`; }
@@ -528,7 +526,7 @@ function sorteer() {
     <div class="row"><button class="t" data-a="pickall">Alles in beeld</button>${sel.length > 0 && h`<button class="t" data-a="picknone">Niets</button>`}${undo.length > 0 && h`<button class="t" data-a="undo">Ongedaan maken</button>`}</div>
     <h3>Album</h3><div class="alb">${al.map((a, i) => h`<button data-a="put" data-id="${a.id}" ${all((p) => p.album === a.id)} ${off}>${i < 9 ? h`<kbd>${i + 1}</kbd>` : h`<kbd></kbd>`}${a.name}</button>`)}</div>
     <h3>Wie staan erop?</h3><div class="chips wrap">${S.members.map((m) => h`<button class="chip" data-a="tag" data-id="${m.id}" ${all((p) => p.people.includes(m.id))} ${off}>${m.name}</button>`)}</div>
-    ${red() && h`<h3>In het boek?</h3><div class="chips wrap">${[["ja", "Ja", "J"], ["misschien", "Misschien", "M"], ["nee", "Nee", "N"]].map(([v, t, l]) => h`<button class="chip" data-a="book" data-id="${v}" ${all((p) => p.book === v)} ${off}>${t} <kbd>${l}</kbd></button>`)}</div><h3>Leuk voor de app?</h3><div class="chips wrap">${[["ja", "Ja", "A"], ["nee", "Nee", "Z"]].map(([v, t, l]) => h`<button class="chip" data-a="appset" data-id="${v}" ${all((p) => p.app === v)} ${off}>${t} <kbd>${l}</kbd></button>`)}</div>`}
+    ${red() && h`<h3>In het boek?</h3><div class="chips wrap">${[["ja", "Ja", "J"], ["misschien", "Misschien", "M"], ["nee", "Nee", "N"]].map(([v, t, l]) => h`<button class="chip" data-a="book" data-id="${v}" ${all((p) => p.book === v)} ${off}>${t} <kbd>${l}</kbd></button>`)}</div>`}
     ${sel.length > 0 && h`<button class="t" data-a="bulkdel">Verwijderen</button>`}</aside>`;
 }
 function showPick() { if (!wide()) return draw(); $$(".grid .tile").forEach((t) => t.setAttribute("aria-pressed", picked.has(t.dataset.id))); const s = $(".selbar"), y = s.scrollTop; s.outerHTML = val(sorteer()); $(".selbar").scrollTop = y; }
@@ -540,12 +538,12 @@ function pick(id, range) {
 const split = (l, f) => Object.entries(Object.groupBy ? Object.groupBy(l, f) : l.reduce((a, p) => ((a[f(p)] ??= []).push(p), a), {}));
 async function assign(change, back, apply, msg) {
   const sel = P.photos.filter((p) => picked.has(p.id)); if (!sel.length) return; const b = back(sel);
-  if (change.app) await setApp(sel.map((p) => p.id), change.app); else await api("photo_edit", { ids: sel.map((p) => p.id), ...change }); undo.push(b); if (undo.length > 30) undo.shift(); sel.forEach(apply); toast(msg(plural(sel.length, "foto", "foto's")));
+  await api("photo_edit", { ids: sel.map((p) => p.id), ...change }); undo.push(b); if (undo.length > 30) undo.shift(); sel.forEach(apply); toast(msg(plural(sel.length, "foto", "foto's")));
 }
 addEventListener("dblclick", (e) => { const t = e.target.closest(".tile"); if (!t || !picked || view !== "fotos") return; L = P.photos; viewer(L.findIndex((p) => p.id === t.dataset.id)); });
 addEventListener("keydown", (e) => {
   if (!picked || view !== "fotos" || !wide() || $("#sheet").open || $("#viewer").open || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.altKey) return;
-  const k = e.key.toLowerCase(), c = e.ctrlKey || e.metaKey, f = c ? { a: () => A.pickall(), z: () => A.undo() }[k] : k === "escape" ? () => (picked.size ? A.picknone() : A.select()) : /^[1-9]$/.test(k) ? () => A.put({ id: keys()[k - 1] }) : red() && { j: () => A.book({ id: "ja" }), m: () => A.book({ id: "misschien" }), n: () => A.book({ id: "nee" }), a: () => A.appset({ id: "ja" }), z: () => A.appset({ id: "nee" }) }[k];
+  const k = e.key.toLowerCase(), c = e.ctrlKey || e.metaKey, f = c ? { a: () => A.pickall(), z: () => A.undo() }[k] : k === "escape" ? () => (picked.size ? A.picknone() : A.select()) : /^[1-9]$/.test(k) ? () => A.put({ id: keys()[k - 1] }) : red() && { j: () => A.book({ id: "ja" }), m: () => A.book({ id: "misschien" }), n: () => A.book({ id: "nee" }) }[k];
   if (!f || e.repeat) return; e.preventDefault(); Promise.resolve(f()).catch((x) => toast(x.message));
 });
 
@@ -572,7 +570,7 @@ const A = {
   },
   async sortnow() {
     const t = (await api("photos", { album: "geen", uploader: S.me.id, limit: 1 })).total; // alles al in een album? dan de nieuwste foto's, om te taggen
-    F = { ...F, album: t ? "geen" : "", person: "", uploader: S.me.id, year: "", book: "", app: "", q: "", sort: t ? "oud" : "nieuw" }; P.photos = []; Q.items = []; sortNext = true; location.hash = "fotos";
+    F = { ...F, album: t ? "geen" : "", person: "", uploader: S.me.id, year: "", book: "", q: "", sort: t ? "oud" : "nieuw" }; P.photos = []; Q.items = []; sortNext = true; location.hash = "fotos";
   },
   async put(d) {
     const a = S.albums.find((x) => x.id === d.id); if (!a || !picked.size) return;
@@ -580,15 +578,14 @@ const A = {
     store.set("recent", [a.id, ...store.get("recent", []).filter((x) => x !== a.id)].slice(0, 9)); picked = new Set(); return go();
   },
   async book(d) { await assign({ book: d.id }, (s) => split(s, (p) => p.book).map(([k, l]) => ({ ids: l.map((p) => p.id), book: k })), (p) => { p.book = d.id; }, (n) => `${n}: ${{ ja: "in het boek", misschien: "misschien in het boek", nee: "niet in het boek" }[d.id]}`); draw(); },
-  async appset(d) { await assign({ app: d.id }, (s) => split(s, (p) => p.app).map(([k, l]) => ({ ids: l.map((p) => p.id), app: k })), (p) => { p.app = d.id; }, (n) => `${n}: ${d.id === "ja" ? "leuk voor de app" : "niet in de app"}`); draw(); },
   kies: (d) => kiesZet(d.id), kiesback: () => { if (K.i > 0) { K.i--; draw(); } }, kiesskip: () => { if (K.l[K.i]) { K.skip.add(K.l[K.i].id); K.i++; kiesLaden(); draw(); } },
   async kiesagain() { K.skip = new Set(); await go(); }, kiesgroot: () => { L = K.l; viewer(K.i); },
   async tag(d) {
     const sel = P.photos.filter((p) => picked.has(p.id)), has = sel.filter((p) => p.people.includes(d.id)), off = has.length === sel.length;
     await assign({ [off ? "removePeople" : "addPeople"]: [d.id] }, () => [{ ids: (off ? sel : sel.filter((p) => !p.people.includes(d.id))).map((p) => p.id), [off ? "addPeople" : "removePeople"]: [d.id] }], (p) => { p.people = off ? p.people.filter((x) => x !== d.id) : [...new Set([...p.people, d.id])]; }, (n) => `${who(d.id)} ${off ? "weg van" : "op"} ${n}`); showPick();
   },
-  async undo() { const u = undo.pop(); if (!u) return; for (const x of u) x.app ? await setApp(x.ids, x.app) : await api("photo_edit", x); toast("Teruggezet."); return go(); },
-  sort: () => { F = { ...F, album: "geen", person: "", uploader: "", year: "", book: "", app: "", q: "" }; P.photos = []; if (view === "fotos") return go(); location.hash = "fotos"; },
+  async undo() { const u = undo.pop(); if (!u) return; for (const x of u) await api("photo_edit", x); toast("Teruggezet."); return go(); },
+  sort: () => { F = { ...F, album: "geen", person: "", uploader: "", year: "", book: "", q: "" }; P.photos = []; if (view === "fotos") return go(); location.hash = "fotos"; },
   tab: (d) => { const w = d.w; sub[w] = d.id; const vast = w === "merch" || w === "polls"; if (!vast) store.set("sub-" + w, d.id); if (view === w) return vast ? draw() : go(); location.hash = w; },
   // Oude merch gaat naar het album Merch, hetzelfde als de map Merch in Drive.
   async merchfoto() { const i = $("#pick"), { id } = D.oudId ? { id: D.oudId } : await api("album_add", { name: "Merch" }); i.value = ""; i.onchange = () => enqueue(i.files, id); i.click(); },
@@ -600,8 +597,8 @@ const A = {
       $("#md", s).onsubmit = async (e) => { e.preventDefault(); const w = [J.value, J.value && M.value, J.value && M.value && T.value].filter(Boolean).join("-"), n = $("#md-n", s).value; try { await api("kies_merch_datum", { id: p.id, wanneer: w }); if (n !== p.caption) await api("photo_edit", { ids: [p.id], caption: n }); s.close(); toast("Opgeslagen."); go(); } catch (x) { toast(x.message); } };
     });
   },
-  merchalles: () => { F = { ...F, album: D.oudId, person: "", uploader: "", year: "", book: "", app: "", q: "" }; P.photos = []; location.hash = "fotos"; },
-  album: (d) => { F.album = d.id === "alles" ? "" : d.id; return refilter(); }, clear: () => { F = { album: "", person: "", uploader: "", year: "", book: "", app: "", q: "", sort: F.sort }; return refilter(); },
+  merchalles: () => { F = { ...F, album: D.oudId, person: "", uploader: "", year: "", book: "", q: "" }; P.photos = []; location.hash = "fotos"; },
+  album: (d) => { F.album = d.id === "alles" ? "" : d.id; return refilter(); }, clear: () => { F = { album: "", person: "", uploader: "", year: "", book: "", q: "", sort: F.sort }; return refilter(); },
   async more() { await loadPhotos(true); draw(); },
   select: () => { picked = picked ? null : new Set(); hot = null; draw(); }, pickall: () => { P.photos.forEach((p) => picked.add(p.id)); showPick(); }, picknone: () => { picked = new Set(); showPick(); },
   tile: (d, e) => { if (picked) pick(d.id, e?.shiftKey); else { L = P.photos; viewer(L.findIndex((p) => p.id === d.id)); } },
@@ -610,15 +607,14 @@ const A = {
   vclose: () => $("#viewer").close(), sclose: () => $("#sheet").close(), vprev: () => viewer(Math.max(0, cur - 1)),
   async vnext() { if (cur >= L.length - 2 && L === P.photos && P.photos.length < P.total) { await loadPhotos(true); L = P.photos; } viewer(Math.min(L.length - 1, cur + 1)); },
   async vbook(d) { const p = L[cur], b = p.book === d.id ? "nieuw" : d.id; await change({ book: b }); p.book = b; viewer(cur); },
-  async vapp(d) { const p = L[cur], b = p.app === d.id ? "nieuw" : d.id; await api("kies_set", { items: [{ id: p.id, app: b }] }); p.app = b; kiesN++; viewer(cur); },
   async valbum(d) { const p = L[cur], a = p.album === d.id ? null : d.id; await change({ album: a }); p.album = a; if (a && F.album === "geen" && L === P.photos && cur < L.length - 1) { toast(`In ${S.albums.find((x) => x.id === a).name} gezet`); return A.vnext(); } viewer(cur); },
   async vperson(d) { const p = L[cur], on = p.people.includes(d.id); await change({ [on ? "removePeople" : "addPeople"]: [d.id] }); p.people = on ? p.people.filter((x) => x !== d.id) : [...p.people, d.id]; const y = $("#viewer").scrollTop; viewer(cur); $("#viewer").scrollTop = y; },
   newalbum: () => sheet({ title: "Nieuw album", body: h`<form id="nalbum"><label>Naam<input id="na" maxlength="60" required></label><button class="b">Maken</button></form>` }, (s) => { $("#nalbum", s).onsubmit = async (e) => { e.preventDefault(); try { const { id } = await api("album_add", { name: $("#na").value }); const home = await api("home"); S.albums = home.albums; s.close(); L[cur].album = null; await A.valbum({ id }); } catch (x) { toast(x.message); } }; }),
   orig: () => download(L[cur]),
   async vdel() { if (!(await sure("Foto verwijderen?", "Het origineel gaat naar de prullenbak van Google Drive en is daar nog 30 dagen terug te halen.", "Verwijderen"))) return; await change({}, "photo_delete"); $("#viewer").close(); toast("Foto verwijderd."); go(); },
   bulk(d) {
-    const ids = [...picked], done = async (p) => { if (p.app) { await setApp(ids, p.app); } else await api("photo_edit", { ids, ...p }); $("#sheet").close(); toast(`${plural(ids.length, "foto", "foto's")} aangepast.`); picked = new Set(); go(); };
-    const lists = { album: ["In welk album?", [...S.albums.map((a) => [a.id, a.name]), ["", "Geen album"]], (v) => ({ album: v || null })], people: ["Wie staat erop?", S.members.map((m) => [m.id, m.name]), null], book: ["In het boek?", [["ja", "Ja"], ["misschien", "Misschien"], ["nee", "Nee"], ["nieuw", "Nog niet gekozen"]], (v) => ({ book: v })], app: ["Leuk voor de app?", [["ja", "Ja"], ["nee", "Nee"], ["nieuw", "Nog niet gekozen"]], (v) => ({ app: v })] }, [title, l, f] = lists[d.id];
+    const ids = [...picked], done = async (p) => { await api("photo_edit", { ids, ...p }); $("#sheet").close(); toast(`${plural(ids.length, "foto", "foto's")} aangepast.`); picked = new Set(); go(); };
+    const lists = { album: ["In welk album?", [...S.albums.map((a) => [a.id, a.name]), ["", "Geen album"]], (v) => ({ album: v || null })], people: ["Wie staat erop?", S.members.map((m) => [m.id, m.name]), null], book: ["In het boek?", [["ja", "Ja"], ["misschien", "Misschien"], ["nee", "Nee"], ["nieuw", "Nog niet gekozen"]], (v) => ({ book: v })] }, [title, l, f] = lists[d.id];
     sheet({ title, body: h`<div class="chips wrap">${l.map(([k, t]) => h`<button class="chip" data-v="${k}" ${pr(false)}>${t}</button>`)}</div>${!f && h`<button class="b" id="ok">Toevoegen</button>`}` }, (s) => {
       const err = (p) => p.catch((e) => toast(e.message));
       $$("[data-v]", s).forEach((b) => (b.onclick = () => (f ? err(done(f(b.dataset.v))) : b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true"))));
