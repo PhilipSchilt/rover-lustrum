@@ -266,3 +266,5 @@ i.face{display:grid;place-items:center;background:var(--k);color:#fff;font:900 2
 /* Wisselende clubfoto's en wie er op de foto van de dag staat */
 .wis{position:relative;overflow:hidden}.wis .erin{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;aspect-ratio:auto;object-fit:cover;animation:erin .9s ease both}@keyframes erin{from{opacity:0}}
 .plate{align-items:flex-start}.plate small{display:block;color:var(--mut);font-size:15px;padding-top:3px}.plate b a{color:inherit;text-decoration:none}.plate b a:hover{text-decoration:underline}.plate b.veel{font-size:24px;line-height:1.1}
+/* De knoppen bovenaan liggen altijd boven de grote titel, anders zijn ze niet aan te klikken */
+.wall .top{position:relative;z-index:2}
