@@ -1,5 +1,5 @@
 /* Elk scherm heeft een eigen kleurenduo: --c is het vlak, --k de inkt erop. */
-:root{color-scheme:light;--c:#ffc1da;--k:#b3100b;--ink:#17130f;--mut:#645d56;--line:#17130f22;--soft:#f3f0eb;--big:"Darker Grotesque","Arial Narrow",sans-serif}
+:root{color-scheme:light;--c:#fff;--k:#17130f;--ink:#17130f;--mut:#645d56;--line:#17130f22;--soft:#f3f0eb;--big:"Darker Grotesque","Arial Narrow",sans-serif}
 [data-v=fotos]{--c:#ffe35a;--k:#b3100b}[data-v=polls]{--c:#ff8a4c;--k:#2e0d36}[data-v=merch]{--c:#a9ecc7;--k:#0c4230}[data-v=weekend]{--c:#a8dcff;--k:#12297f}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -114,7 +114,7 @@ blockquote{margin:0;padding:34px 16px;font:900 46px/.9 var(--big);letter-spacing
 .next{display:flex;align-items:center;gap:14px;min-height:84px}.next .grow b{display:block;font:900 32px/1 var(--big)}.say{font-size:20px;font-weight:500}
 @media(min-width:800px){.duo{grid-template-columns:1fr 1fr}.duo button{height:52dvh}}
 .next{scroll-margin-bottom:calc(62px + env(safe-area-inset-bottom))}
-@media(max-width:385px){nav.bar{padding-inline:2px}nav.bar a{font-size:18.5px;padding-inline:3px}}
+@media(max-width:430px){nav.bar a{font-size:19.5px;padding-inline:5px}}@media(max-width:385px){nav.bar{padding-inline:2px}nav.bar a{font-size:17.5px;padding-inline:3px}}
 @media(max-height:700px){.play .big{height:36dvh}.duo button{height:28dvh}}
 .lens{height:34dvh;overflow:hidden;background:var(--ink)}.lens img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .5s ease-out}
 .four{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding-top:3px}.four button{position:relative;height:17dvh}.four img{width:100%;height:100%;object-fit:cover;display:block}
@@ -160,6 +160,9 @@ a.t{display:inline-flex;align-items:center}
 [data-v=vandaag] .hang>*{background:var(--c);padding:10px 10px 8px}[data-v=vandaag] .none{border:10px solid var(--c)}
 .login h1{background:var(--c);margin:0;width:fit-content;line-height:.7;padding:.06em .12em .2em}.login form{background:var(--c);padding:20px 16px;margin:0 -16px calc(-28px - env(safe-area-inset-bottom));width:calc(100% + 32px);max-width:none}
 @media(min-width:800px){[data-v=vandaag] .wall,.login{background-size:440px}.login form{margin:0;width:100%;max-width:592px}[data-v=vandaag] .wall .top{margin-inline:0;width:fit-content;gap:40px}}
+[data-v=vandaag] .wall h1,.login h1,[data-v=vandaag] .hang>*,.login form,[data-v=vandaag] .none{border:5px solid var(--ink)}[data-v=vandaag] .wall .top{border-bottom:5px solid var(--ink)}[data-v=vandaag] nav.bar a[aria-current]{background:var(--ink);color:#fff}.login .chip{box-shadow:inset 0 0 0 2px var(--ink)}.login form{border-width:5px 0 0}
+[data-v=vandaag] section+section{border:0}[data-v=vandaag] section+section::before,[data-v=vandaag] section:last-child::after{content:"";display:block;height:44px;margin:-34px -16px 30px;background:url(thema/zebra.svg) 50% 30%/210px}[data-v=vandaag] section:last-child::after{margin:34px -16px -34px}[data-v=vandaag] .up{border:5px solid var(--ink)}
+@media(min-width:800px){[data-v=vandaag] .wall .top{border:5px solid var(--ink);border-top:0}.login form{border-width:5px}}
 /* foto's: het lelijkste busje van Italië */
 [data-v=fotos] .art{display:block;position:absolute;right:-4px;bottom:-19px;width:min(38vw,230px);aspect-ratio:440/306;background:url(thema/busje.svg) 50% 100%/100% 100%}
 [data-v=fotos] .wall h1{padding-block:.42em .26em}[data-v=fotos] .wall .albums{border-top:4px solid var(--ink);padding-top:10px}
@@ -177,7 +180,7 @@ a.t{display:inline-flex;align-items:center}
 /* weekend: met de terreinwagen op pad */
 [data-v=weekend] .wall h1{font:400 clamp(30px,9.2vw,86px)/1.05 "Krona One",var(--big);letter-spacing:.05em;text-transform:uppercase;margin:4px 0 0;padding-bottom:0}
 [data-v=weekend] .wall{padding-bottom:0}[data-v=weekend] .scene{display:block;position:relative;height:210px;margin-top:-34px;background:url(thema/heuvels.svg) 34% 100%/auto 210px repeat-x;pointer-events:none}[data-v=weekend] .wall .in{position:relative;z-index:1}
-[data-v=weekend] .scene i{position:absolute;left:max(14px,calc(50% - 560px));bottom:14px;width:262px;aspect-ratio:600/284;background:url(thema/rover.svg) 0 0/100% 100%}[data-v=weekend] .scene::after{content:"";position:absolute;right:max(16px,calc(50% - 300px));bottom:34px;width:70px;aspect-ratio:120/170;background:url(thema/bord.svg) 0 0/100% 100%}
+[data-v=weekend] .scene i{position:absolute;left:max(14px,calc(50% - 560px));bottom:14px;width:262px;aspect-ratio:600/284;background:url(thema/landrover.svg) 0 0/100% 100%}[data-v=weekend] .scene::after{content:"";position:absolute;right:max(16px,calc(50% - 300px));bottom:34px;width:70px;aspect-ratio:120/170;background:url(thema/bord.svg) 0 0/100% 100%}
 [data-v=weekend] .strip{margin-top:0}@media(min-width:800px){[data-v=weekend] .scene{height:330px;margin-top:-90px;background-size:auto 330px}[data-v=weekend] .scene i{width:430px;bottom:22px}[data-v=weekend] .scene::after{width:110px;bottom:56px}}
 /* spel: de pub van de wild rovers */
 [data-v=spel] .wall{background:#0b4a2b;color:#f3c95b;position:relative;padding-bottom:0}[data-v=spel] .wall::before{content:"";display:block;height:30px;margin-top:calc(-16px - env(safe-area-inset-top));margin-bottom:8px;padding-top:env(safe-area-inset-top);background:#062a19 url(thema/vlecht.svg) 50% 100%/90px 30px repeat-x}

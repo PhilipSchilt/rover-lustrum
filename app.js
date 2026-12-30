@@ -21,7 +21,7 @@ async function api(action, p = {}) {
   try { r = await (await fetch(window.LUSTRUM_API, { method: "POST", headers: { "Content-Type": "application/json", "X-Lustrum-Token": token }, body: JSON.stringify({ action, p }) })).json(); }
   catch { throw Object.assign(new Error("Geen verbinding. Probeer het zo nog eens."), { net: true }); }
   if (r.auth === false) { token = ""; store.set("token", ""); $("#viewer").close(); $("#sheet").close(); login(); }
-  if (r.error) throw new Error(r.error);
+  if (r.error) throw new Error(r.error.replace("Deze poll", "Dit lijstje"));
   return r;
 }
 
@@ -68,9 +68,9 @@ async function login(step = {}) {
 }
 
 /* ---------- schermen ---------- */
-const INK = { vandaag: "#ffc1da", fotos: "#ffe35a", polls: "#ff8a4c", merch: "#a9ecc7", weekend: "#a8dcff", spel: "#0b4a2b", upload: "#cdf25a", kies: "#ff9f9a" };
+const INK = { vandaag: "#ffffff", fotos: "#ffe35a", polls: "#ff8a4c", merch: "#a9ecc7", weekend: "#a8dcff", spel: "#0b4a2b", upload: "#cdf25a", kies: "#ff9f9a" };
 const paint = (v) => { document.body.dataset.v = v; $("meta[name=theme-color]").content = INK[v]; };
-const TABS = [["vandaag", "Vandaag"], ["fotos", "Foto's"], ["polls", "Polls"], ["merch", "Merch"], ["weekend", "Weekend"], ["spel", "Spel"], ["upload", "Uploaden"]];
+const TABS = [["vandaag", "Vandaag"], ["fotos", "Foto's"], ["polls", "Lijstjes"], ["merch", "Merch"], ["weekend", "Weekend"], ["spel", "Spel"], ["upload", "Uploaden"]];
 
 const loaders = {
   vandaag: async () => ({ kies: await api("kies_home").catch(() => null) }), kies: async () => { const r = await api("kies_home"); await kiesLaden(true); return r; }, fotos: async () => { await loadPhotos(); return {}; }, polls: () => api("polls"), merch: async () => { const r = await api("merch"); r.merch.forEach((m) => fresh(m.photo)); return r; },
@@ -124,7 +124,7 @@ const screens = {
       <button class="todo" data-a="upload">${tops.shift()}<span><b>Gooi je foto's erin</b><span class="mut">Voor het boek, uit je fotorol en niet uit WhatsApp</span></span></button>
       ${S.unsorted > 0 && h`<button class="todo" data-a="sort">${tops.shift()}<span><b>${plural(S.unsorted, "foto", "foto's")} zonder album</b><span class="mut">Even helpen sorteren?</span></span></button>`}
       ${red() && D.kies?.todo > 0 && h`<a class="todo" href="#kies">${tops.shift()}<span><b>${plural(D.kies.todo, "foto", "foto's")} kiezen</b><span class="mut">Welke gaan in het boek, welke zijn leuk voor de app?</span></span></a>`}
-      ${S.openPolls > 0 && h`<a class="todo" href="#polls">${tops.shift()}<span><b>${plural(S.openPolls, "poll", "polls")} te gaan</b><span class="mut">Je moet nog stemmen</span></span></a>`}
+      ${S.openPolls > 0 && h`<a class="todo" href="#polls">${tops.shift()}<span><b>${plural(S.openPolls, "lijstje", "lijstjes")} te gaan</b><span class="mut">Je moet nog stemmen</span></span></a>`}
       ${!S.guessed && !S.locDone && h`<button class="todo" data-a="tab" data-id="locatie">${tops.shift()}<span><b>Waar gaan we heen?</b><span class="mut">Jouw gok ontbreekt nog</span></span></button>`}
       <button class="todo" data-a="tab" data-id="paklijst">${tops.shift()}<span><b>Tas inpakken</b></span></button></section>
       ${old.length > 5 && h`<section class="stack"><h2>Weet je nog?</h2><div class="grid mix">${old.map((p) => shot(p, "tile"))}</div></section>`}
@@ -151,13 +151,13 @@ const screens = {
       ${P.photos.length < P.total && h`<button class="b o" data-a="more">Meer laden</button>`}</section></div>`;
   },
   polls() {
-    return h`${wall("Polls", S.openPolls ? `Je moet er nog ${S.openPolls}` : "Je bent bij", { btn: h`<button class="b" data-a="newpoll">Stel een vraag</button>`, strip: strip() })}<div class="in">${D.polls.map((q, i) => {
+    return h`${wall("Lijstjes", S.openPolls ? `Je moet er nog ${S.openPolls}` : "Je bent bij", { btn: h`<button class="b" data-a="newpoll">Stel een vraag</button>`, strip: strip() })}<div class="in">${D.polls.map((q, i) => {
       const max = Math.max(1, q.voters), show = q.voted || !q.open;
       return h`<article class="poll"><div class="row sp"><h2 class="grow">${q.question}</h2>${!q.open && h`<span class="tag">Gesloten</span>`}</div>
         <p class="mut">Van ${who(q.author)}. ${plural(q.voters, "stemmer", "stemmers")}${q.multi && ", meer antwoorden mogelijk"}${q.anon && ", namen blijven verborgen"}${q.open && q.closes && `, open tot en met ${dt(localStamp(new Date(q.closes) - 1), { day: "numeric", month: "long" })}`}</p>
         <div class="opts">${q.options.map((o) => h`<button class="opt" data-a="vote" data-id="${o.id}" data-poll="${q.id}" ${pr(o.mine)} ${raw(q.open ? "" : "disabled")}>${show && h`<s style="width:${(o.n / max) * 100}%"></s>`}${face(S.members.find((m) => m.name.toLowerCase() === o.label.trim().toLowerCase())?.id)}<span>${o.label}${show && o.who?.length > 0 && h`<small>${o.who.map(who).join(", ")}</small>`}</span>${show && h`<b>${o.n}</b>`}</button>`)}</div>
         ${(red() || q.author === S.me.id) && h`<div class="row">${q.open && h`<button class="t" data-a="pollclose" data-id="${q.id}">Sluiten</button>`}<button class="t" data-a="polldel" data-id="${q.id}">Verwijderen</button></div>`}</article>${full()}`;
-    })}${!D.polls.length && h`<section class="stack"><h2>Nog geen polls</h2><p>Wie trouwt er als eerste? Begin daar maar mee.</p></section>${full()}`}</div>`;
+    })}${!D.polls.length && h`<section class="stack"><h2>Nog geen lijstjes</h2><p>Wie trouwt er als eerste? Begin daar maar mee.</p></section>${full()}`}</div>`;
   },
   merch() {
     const st = { idee: "Idee", shortlist: "Op de shortlist", maken: "Gaan we maken", nee: "Wordt het niet" };
@@ -528,8 +528,8 @@ const A = {
   },
   async bulkdel() { if (!(await sure(`${plural(picked.size, "foto", "foto's")} verwijderen?`, red() ? "De originelen gaan naar de prullenbak van Google Drive en zijn daar nog 30 dagen terug te halen." : "Alleen je eigen foto's gaan weg. De originelen staan nog 30 dagen in de prullenbak van Google Drive.", "Verwijderen"))) return; const r = await api("photo_delete", { ids: [...picked] }); toast(`${plural(r.deleted.length, "foto", "foto's")} verwijderd.`); picked = new Set(); go(); },
   async vote(d) { const q = D.polls.find((x) => x.id === d.poll), on = q.options.filter((o) => o.mine).map((o) => o.id), has = on.includes(d.id); await api("poll_vote", { id: q.id, options: has ? on.filter((x) => x !== d.id) : q.multi ? [...on, d.id] : [d.id] }); return go(); },
-  async pollclose(d) { await api("poll_close", { id: d.id }); go(); }, async polldel(d) { if (await sure("Poll verwijderen?", "Alle stemmen gaan ook weg.", "Verwijderen")) { await api("poll_delete", { id: d.id }); go(); } },
-  newpoll: () => sheet({ title: "Nieuwe poll", body: h`<form id="np"><label>Vraag<input id="np-q" maxlength="200" required></label><label>Antwoorden, één per regel<textarea id="np-o" rows="5" required></textarea></label><button type="button" class="t" id="np-all">Zet alle clubgenoten erin</button><label>Open tot en met (mag leeg)<input id="np-d" type="date" min="${S.today}"></label><label class="ck"><input type="checkbox" id="np-m">Meer antwoorden mogelijk</label><label class="ck"><input type="checkbox" id="np-a">Verberg wie wat stemt</label><button class="b">Plaatsen</button></form>` }, (s) => {
+  async pollclose(d) { await api("poll_close", { id: d.id }); go(); }, async polldel(d) { if (await sure("Lijstje verwijderen?", "Alle stemmen gaan ook weg.", "Verwijderen")) { await api("poll_delete", { id: d.id }); go(); } },
+  newpoll: () => sheet({ title: "Nieuw lijstje", body: h`<form id="np"><label>Vraag<input id="np-q" maxlength="200" required></label><label>Antwoorden, één per regel<textarea id="np-o" rows="5" required></textarea></label><button type="button" class="t" id="np-all">Zet alle clubgenoten erin</button><label>Open tot en met (mag leeg)<input id="np-d" type="date" min="${S.today}"></label><label class="ck"><input type="checkbox" id="np-m">Meer antwoorden mogelijk</label><label class="ck"><input type="checkbox" id="np-a">Verberg wie wat stemt</label><button class="b">Plaatsen</button></form>` }, (s) => {
     $("#np-all", s).onclick = () => { $("#np-o", s).value = S.members.map((m) => m.name).join("\n"); };
     $("#np", s).onsubmit = async (e) => { e.preventDefault(); try { await api("poll_add", { question: $("#np-q").value, options: $("#np-o").value.split("\n"), closes: $("#np-d").value || null, multi: $("#np-m").checked, anon: $("#np-a").checked }); s.close(); go(); } catch (x) { toast(x.message); } };
   }),
