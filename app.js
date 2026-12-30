@@ -181,6 +181,36 @@ const wall = (t, sub, extra) => h`<header class="wall"><div class="in stack"><di
 const opsom = (l) => l.map((x, i) => h`${i ? (i === l.length - 1 ? " en " : ", ") : ""}${x}`);
 const framed = (p, id) => h`<div><button class="frame" data-a="open" data-id="${p.id}" data-src="${id}">${img(p, true)}</button><div class="plate"><div>${p.people.length ? h`<b class="${p.people.length > 3 ? "veel" : ""}">${opsom(p.people.map((x) => h`<a href="#wie-${x}">${who(x)}</a>`))}</b>` : h`<button class="t" data-a="open" data-id="${p.id}" data-src="${id}">Wie staat erop?</button>`}<small>Geüpload door ${who(p.uploader)}</small></div><button class="like" data-a="like" data-id="${p.id}" ${pr(p.liked)}>${p.liked ? "♥" : "♡"} ${p.likes}</button></div></div>`;
 
+/* ---------- de site als app op het beginscherm ---------- */
+const UA = navigator.userAgent, ANDROID = /Android/.test(UA), IPHONE = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+const alsApp = () => ["standalone", "fullscreen", "minimal-ui"].some((x) => matchMedia(`(display-mode: ${x})`).matches) || navigator.standalone === true;
+const appKan = () => !alsApp() && (ANDROID || IPHONE || !!window.appvraag);
+const appTip = () => appKan() && (ANDROID || IPHONE) && !store.get("appweg", 0);
+const appVenster = () => {
+  const c = store.get("code", "") || S?.code || "", in_ = /; wv\)|FBAN|FBAV|Instagram|WhatsApp/.test(UA);
+  sheet({ title: "Zet op je beginscherm", body: h`<div class="stack appuitleg"><div class="row"><img src="icon-192.png" alt="" width="72" height="72"><p class="grow">Rover komt als app tussen je andere apps te staan en vult je hele scherm.</p></div>
+    ${window.appvraag ? h`<button class="b" data-a="appja">Zet op beginscherm</button>` : in_ ? h`<p>Je hebt de site geopend vanuit een andere app. Open <b>${location.host}</b> eerst in ${IPHONE ? "Safari" : "Chrome"} en tik daar opnieuw op deze knop.</p>` : IPHONE ? h`<p>Op een iPhone moet je dit zelf even doen. Het is zo gebeurd:</p><ol class="stappen">
+      <li>Tik op <b>Deel</b>, het vierkantje met een pijl omhoog. Zie je dat niet, tik dan eerst op de drie puntjes naast het adres.</li><li>Kies <b>Zet op beginscherm</b>. Soms moet je daarvoor een stukje naar beneden scrollen.</li><li>Tik op <b>Voeg toe</b>.</li></ol><p>Open Rover daarna via het nieuwe icoon. Misschien moet je daar één keer opnieuw inloggen, met je eigen pincode.${c && h` De clubcode is <b class="clubcode">${c}</b>.`}</p>`
+    : h`<p class="mut" role="status">Je browser maakt de knop klaar. Dat duurt hooguit een halve minuut, hij verschijnt hier vanzelf.</p><p>Niet wachten, of komt er niets? Dan kan het ook zo:</p><ol class="stappen"><li>Tik op het menu van je browser, meestal de drie puntjes rechtsboven.</li><li>Kies <b>Toevoegen aan startscherm</b> of <b>App installeren</b>.</li><li>Tik op <b>Installeren</b>.</li></ol><p class="mut">Staat Rover al tussen je apps? Dan ben je klaar.</p>`}
+    ${appTip() && h`<button class="t mut" data-a="appweg">Laat deze tip niet meer zien op Vandaag</button>`}</div>` });
+};
+async function appVraag() {
+  const v = window.appvraag; window.appvraag = null; v.prompt(); const { outcome } = await v.userChoice;
+  if ($("#sheet").open) $("#sheet").close(); if (outcome === "accepted") { store.set("appweg", 1); toast("Rover komt zo tussen je apps te staan."); if (view === "vandaag") draw(); }
+}
+addEventListener("appkan", () => { const s = $("#sheet"); if (s.open && $(".appuitleg", s)) appVenster(); });
+addEventListener("appinstalled", () => { window.appvraag = null; store.set("appweg", 1); if (S && view === "vandaag" && !$("#sheet").open) draw(); });
+// Een app op je beginscherm blijft dagen openstaan. Bij terugkomen kijken we of er een nieuwe versie is; die komt erin bij de volgende stap in het menu, zodat je nooit iets kwijtraakt.
+const VERSIE = +new URL(import.meta.url).searchParams.get("v"); let nieuwer = 0, gekeken = Date.now();
+addEventListener("visibilitychange", async () => {
+  if (document.hidden || !VERSIE || Date.now() - gekeken < 3e5) return; gekeken = Date.now();
+  try { nieuwer = +((await (await fetch("./", { cache: "no-store" })).text()).match(/app\.js\?v=(\d+)/)?.[1] ?? 0); } catch { /* geen internet: volgende keer */ }
+});
+function vernieuw() {
+  if (!(nieuwer > VERSIE) || Q.items.some((x) => ["wacht", "bezig"].includes(x.st)) || sessionStorage.getItem("nieuw") === String(nieuwer)) return false;
+  sessionStorage.setItem("nieuw", nieuwer); location.reload(); return true;
+}
+
 const screens = {
   vandaag() {
     const w = S.winners[0], tops = Array.from({ length: 9 }, thumb), vv = D.vak?.polls.filter((q) => q.open && !q.voted).length ?? 0, wd = S.weekend && days(S.weekend) >= 0 ? days(S.weekend) : 1e9, vd = S.holiday && days(S.holiday) >= 0 ? days(S.holiday) : 1e9, eerst = vd < wd ? "vakantie" : "weekend", old = Array.from({ length: 6 }, next).filter(Boolean), order = [...S.day].sort((a, b) => b.likes - a.likes);
@@ -190,6 +220,7 @@ const screens = {
       under: order.length ? h`<div class="hang">${order.map((p) => framed(p, "day"))}</div>`
         : h`<div class="none"><b>Nog even<br>geduld.</b><span>Elke dag komt hier vanzelf een nieuwe.</span></div>`,
     })}<div class="in"><section class="todos">
+      ${appTip() && h`<button class="todo" data-a="app"><img class="thumb appicoon" src="icon-192.png" alt=""><span><b>Zet op je beginscherm</b><span class="mut">Dan opent Rover als een gewone app</span></span></button>`}
       ${adm() && !S.drive && h`<button class="todo" data-a="drive"><span><b>Koppel je Google Drive</b><span class="mut">Tot die tijd kan niemand foto's uploaden</span></span></button>`}
       <button class="todo" data-a="upload">${tops.shift()}<span><b>Gooi je foto's erin</b><span class="mut">Voor het boek, uit je fotorol en niet uit WhatsApp</span></span></button>
       ${S.unsorted > 0 && h`<button class="todo" data-a="sort">${tops.shift()}<span><b>${plural(S.unsorted, "foto", "foto's")} zonder album</b><span class="mut">Even helpen sorteren?</span></span></button>`}
@@ -804,6 +835,7 @@ const A = {
   },
   async book(d) { await assign({ book: d.id }, (s) => split(s, (p) => p.book).map(([k, l]) => ({ ids: l.map((p) => p.id), book: k })), (p) => { p.book = d.id; }, (n) => `${n}: ${{ ja: "in het boek", misschien: "misschien in het boek", nee: "niet in het boek" }[d.id]}`); draw(); },
   kies: (d) => kiesZet(d.id), kiesback: () => { if (K.i > 0) { K.i--; draw(); } }, kiesskip: () => { if (K.l[K.i]) { K.skip.add(K.l[K.i].id); K.i++; kiesLaden(); draw(); } },
+  app: () => (window.appvraag ? appVraag() : appVenster()), appja: () => appVraag(), appweg: () => { store.set("appweg", 1); $("#sheet").close(); draw(); toast("Je vindt de knop nog bij Instellingen."); },
   indelen: () => { W.gedaan = 0; location.hash = "indelen"; }, wiezet: ({ id }) => { W.sel.has(id) ? W.sel.delete(id) : W.sel.add(id); const b = $(`[data-a="wiezet"][data-id="${id}"]`); b.setAttribute("aria-pressed", W.sel.has(id)); $('[data-a="wieklaar"]').disabled = !W.sel.size; },
   wieklaar: () => wieDoor("namen"), wieniemand: () => wieDoor("niemand"), wieover: () => wieDoor(), wieterug: () => { if (W.i > 0) { W.i--; W.sel = null; W.over.delete(W.l[W.i].id); draw(); } }, wiegroot: () => { L = W.l; viewer(W.i); }, wieweer: () => go(),
   async kiesagain() { K.skip = new Set(); await go(); }, kiesgroot: () => { L = K.l; viewer(K.i); },
@@ -881,7 +913,7 @@ const A = {
   }),
   async claim(d) { await api("pack_claim", { id: d.id }); go(); }, async packdel(d) { await api("pack_delete", { id: d.id }); go(); },
   async lock() { await api("loc_admin", { locked: !D.locked }); go(); }, async correct(d) { await api("loc_admin", { correct: d.id }); go(); },
-  async settings() { const g = await api("kies_gezicht_wie").catch(() => null); sheet({ title: S.me.name, body: h`<div class="stack"><h3>${adm() ? "Profielfoto's" : "Je profielfoto"}</h3>${adm() && h`<p class="mut">Iedereen kiest zijn eigen. Jij kunt ze allemaal kiezen, wijzigen en weghalen.</p>`}<div>${(adm() ? [S.me, ...S.members.filter((m) => m.id !== S.me.id)] : [S.me]).map((m) => h`<div class="item prof">${kop(m.id)}<span class="grow">${m.name}</span><button class="t" data-a="profiel" data-id="${m.id}">${prof[m.id]?.d ? "Wijzigen" : "Kiezen"}</button>${prof[m.id]?.d && h`<button class="t mut" data-a="profielweg" data-id="${m.id}">Weg</button>`}</div>`)}</div></div>${adm() && h`<div class="stack"><h3>Clubgenoten uitnodigen</h3><p>Wie deze link opent, kiest zijn naam en een eigen pincode.</p><input id="inv" readonly value="${location.origin + location.pathname}#code=${encodeURIComponent(S.code).replace(/[!'()*.~_-]/g, (c) => "%" + c.charCodeAt().toString(16).toUpperCase())}" aria-label="Uitnodigingslink"><button class="b" id="copy">Kopieer link</button></div>
+  async settings() { const g = await api("kies_gezicht_wie").catch(() => null); sheet({ title: S.me.name, body: h`<div class="stack"><h3>${adm() ? "Profielfoto's" : "Je profielfoto"}</h3>${adm() && h`<p class="mut">Iedereen kiest zijn eigen. Jij kunt ze allemaal kiezen, wijzigen en weghalen.</p>`}<div>${(adm() ? [S.me, ...S.members.filter((m) => m.id !== S.me.id)] : [S.me]).map((m) => h`<div class="item prof">${kop(m.id)}<span class="grow">${m.name}</span><button class="t" data-a="profiel" data-id="${m.id}">${prof[m.id]?.d ? "Wijzigen" : "Kiezen"}</button>${prof[m.id]?.d && h`<button class="t mut" data-a="profielweg" data-id="${m.id}">Weg</button>`}</div>`)}</div></div>${appKan() && h`<div class="stack"><h3>Rover als app</h3><button class="b o" data-a="app">Zet op je beginscherm</button></div>`}${adm() && h`<div class="stack"><h3>Clubgenoten uitnodigen</h3><p>Wie deze link opent, kiest zijn naam en een eigen pincode.</p><input id="inv" readonly value="${location.origin + location.pathname}#code=${encodeURIComponent(S.code).replace(/[!'()*.~_-]/g, (c) => "%" + c.charCodeAt().toString(16).toUpperCase())}" aria-label="Uitnodigingslink"><button class="b" id="copy">Kopieer link</button></div>
     <form id="dates"><h3>Datums voor het aftellen</h3><label>Lustrumweekend<input type="date" id="d-w" value="${S.weekend}"></label><label>Vakantie<input type="date" id="d-h" value="${S.holiday}"></label><button class="b o">Opslaan</button></form>
     <div><h3>Leden</h3><p class="mut">De redactie kiest foto's voor het boek en mag alles opruimen.</p>${S.members.filter((m) => m.id !== S.me.id).map((m) => h`<div class="item"><span class="grow">${m.name}</span><select data-role="${m.id}" aria-label="Rol van ${m.name}" style="width:auto">${opts([["lid", "Lid"], ["redactie", "Redactie"], ["beheer", "Beheerder"]], m.role)}</select><button class="t" data-reset="${m.id}">Nieuwe pin</button></div>`)}</div>
     <div class="stack" style="gap:8px;justify-items:start"><h3>Google Drive</h3><p>${S.drive ? `Gekoppeld. Er staat ${mb(S.bytes)} aan originelen in je Drive.` : "Nog niet gekoppeld."}</p><button class="b o" data-a="drive">${S.drive ? "Opnieuw koppelen" : "Koppelen"}</button>${S.drive && h`<button class="b" data-a="importeer">Fotomap uit Drive toevoegen</button>`}</div>`}
@@ -991,6 +1023,6 @@ $("#viewer").addEventListener("touchend", (e) => { if (tx === null) return; cons
 
 let sortNext = false; const route = () => { const [, v, id] = location.hash.match(/^#(\w*)-?(.*)$/) ?? [, "", ""]; doel = id; return screens[v] ? v : "vandaag"; };
 addEventListener("click", (e) => { if (view === "merch" && e.target.closest("a.n-merch")) regent(); });
-addEventListener("hashchange", () => { if (!token || location.hash.startsWith("#code=")) return token ? null : login(); if (view === "kies" && K.out.length) kiesOpslaan(); picked = sortNext ? new Set() : null; hot = null; sortNext = false; go(route()); });
+addEventListener("hashchange", () => { if (!token || location.hash.startsWith("#code=")) return token ? null : login(); if (view === "kies" && K.out.length) kiesOpslaan(); else if (vernieuw()) return; picked = sortNext ? new Set() : null; hot = null; sortNext = false; go(route()); });
 const start = () => go(route());
 token ? start() : login();
