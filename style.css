@@ -268,3 +268,6 @@ i.face{display:grid;place-items:center;background:var(--k);color:#fff;font:900 2
 .plate{align-items:flex-start}.plate small{display:block;color:var(--mut);font-size:15px;padding-top:3px}.plate b a{color:inherit;text-decoration:none}.plate b a:hover{text-decoration:underline}.plate b.veel{font-size:24px;line-height:1.1}
 /* De knoppen bovenaan liggen altijd boven de grote titel, anders zijn ze niet aan te klikken */
 .wall .top{position:relative;z-index:2}
+/* Dubbele foto's naast elkaar */
+[data-v=dubbel]{--c:#ff9f9a;--k:#5b0a1f}.twee{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:900px}.twee figure{margin:0;display:grid;gap:8px;align-content:start}.twee button{padding:0;background:#f1ece6;height:min(48vw,340px)}.twee img{width:100%;height:100%;object-fit:contain;display:block}.twee figcaption{display:grid;gap:2px;font-size:15px}
+.kiesbol{display:grid;gap:4px}.kiesbol button{display:flex;align-items:center;gap:14px;min-height:62px;text-align:start;font-weight:700;border-bottom:1px solid var(--line)}.kiesbol .bol{width:46px;height:46px}.kiesbol .bol b{font-size:21px}[data-v=wie] section:has(>.b[data-a=bolgeef]){border-top:0;padding-top:0}
