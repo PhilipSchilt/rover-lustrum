@@ -113,12 +113,12 @@ const framed = (p, id) => h`<div><button class="frame" data-a="open" data-id="${
 
 const screens = {
   vandaag() {
-    const mine = S.day.find((p) => p.uploader === S.me.id), w = S.winners[0], tops = Array.from({ length: 6 }, thumb), old = Array.from({ length: 6 }, next).filter(Boolean), order = [...S.day].sort((a, b) => b.likes - a.likes);
+    const w = S.winners[0], tops = Array.from({ length: 6 }, thumb), old = Array.from({ length: 6 }, next).filter(Boolean), order = [...S.day].sort((a, b) => b.likes - a.likes);
     const ev = [["weekend", "lustrumweekend"], ["holiday", "vakantie"]].filter(([k]) => S[k] && days(S[k]) >= 0).map(([k, t]) => (days(S[k]) ? `Nog ${plural(days(S[k]), "dag", "dagen")} tot ${k === "weekend" ? "het" : "de"} ${t}` : `Vandaag begint ${k === "weekend" ? "het" : "de"} ${t}`)).join(". ");
     return h`${wall(h`Foto van<br>vandaag`, ev || dt(S.today, { weekday: "long", day: "numeric", month: "long" }), {
       btn: h`<button class="t" data-a="settings">${S.me.name}</button>`,
-      under: order.length ? h`<div class="hang">${order.map((p) => framed(p, "day"))}</div><button class="t" data-a="dayup">${mine ? "Toch een andere foto insturen" : "Ik heb een betere"}</button>`
-        : h`<div class="none"><b>Nog niks.<br>Wie begint?</b><button class="b" data-a="dayup">Foto insturen</button></div>`,
+      under: order.length ? h`<div class="hang">${order.map((p) => framed(p, "day"))}</div>`
+        : h`<div class="none"><b>Nog even<br>geduld.</b><span>Elke dag komt hier vanzelf een nieuwe.</span></div>`,
     })}<div class="in">${uploads()}<section class="todos">
       ${adm() && !S.drive && h`<button class="todo" data-a="drive"><span><b>Koppel je Google Drive</b><span class="mut">Tot die tijd kan niemand foto's uploaden</span></span></button>`}
       <button class="todo" data-a="upload">${tops.shift()}<span><b>Gooi je foto's erin</b><span class="mut">Voor het boek, uit je fotorol en niet uit WhatsApp</span></span></button>
@@ -287,7 +287,7 @@ function viewer(i) {
   <div class="stack" style="gap:6px"><h3>Album</h3><div class="chips wrap">${S.albums.map((a) => h`<button class="chip" data-a="valbum" data-id="${a.id}" ${pr(p.album === a.id)}>${a.name}</button>`)}<button class="chip" data-a="newalbum">Nieuw album</button></div></div>
   <div class="stack" style="gap:6px"><h3>Wie staan erop?</h3><div class="chips wrap">${S.members.map((m) => h`<button class="chip" data-a="vperson" data-id="${m.id}" ${pr(p.people.includes(m.id))}>${m.name}</button>`)}</div></div>
   <form id="vform"><label>Bijschrift<input id="v-cap" maxlength="300" value="${p.caption}" placeholder="Wat gebeurt hier?"></label><label>Datum<input id="v-date" type="date" value="${p.taken?.slice(0, 10)}"></label>${!p.exif && h`<p class="mut">In dit bestand zat geen opnamedatum. Controleer de datum even.</p>`}<button class="b">Opslaan</button></form>
-  <div class="row"><button class="t" data-a="orig" data-id="${p.id}">Origineel downloaden (${mb(p.size)})</button>${mine && !p.day && h`<button class="t" data-a="vday">Maak foto van de dag</button>`}${can && h`<button class="t" data-a="vdel">Verwijderen</button>`}</div></div>`.raw;
+  <div class="row"><button class="t" data-a="orig" data-id="${p.id}">Origineel downloaden (${mb(p.size)})</button>${can && h`<button class="t" data-a="vdel">Verwijderen</button>`}</div></div>`.raw;
   for (const [id, t] of typed) document.getElementById(id).value = t;
   if (!v.open) v.showModal();
 }
@@ -465,7 +465,6 @@ const A = {
   reload: () => go(), iam: (d) => { login({ ...login.step, err: "", pick: d.id ? login.step.members.find((m) => m.id === d.id) : {} }); }, back: () => login({ members: login.step.members }),
   upload: () => wide() ? void (location.hash = "upload") : sheet({ title: "Foto's uploaden", body: h`<p>Kies foto's uit je fotorol. We bewaren het originele bestand, zodat het scherp genoeg is voor druk. Foto's uit WhatsApp zijn daar te klein voor.</p><label>Album<select id="u-album">${opts([["", "Weet ik niet, sorteer ik later"], ...S.albums.map((a) => [a.id, a.name])], ["", "geen"].includes(F.album) ? "" : F.album)}</select></label><button class="b" id="u-go">Kies foto's</button>` }, (s) => { $("#u-go", s).onclick = () => { const i = $("#pick"), al = $("#u-album", s).value; i.value = ""; i.onchange = () => { s.close(); enqueue(i.files, al); }; i.click(); }; }),
   upclear: () => { Q.items = []; showUp(); }, retry: () => { Q.items.forEach((x) => { if (x.st === "fout") x.st = "wacht"; }); pump(); },
-  async dayup() { const f = await pickOne(); if (!f) return; toast("Bezig met uploaden"); const x = { file: f, got: 0 }; const st = await send(x); try { await api("photo_day", { id: x.id }); toast("Je doet mee."); } catch (e) { toast(st === "dubbel" ? "Die foto stond er al in. " + e.message : e.message); } go(); },
   async files() {
     if (!window.showOpenFilePicker) { const i = $("#pick"); i.value = ""; i.onchange = () => setStage(readInput(i.files)); return i.click(); }
     let l; try { l = await showOpenFilePicker({ multiple: true }); } catch { return; } setStage(Promise.all(l.map(async (x) => ({ file: await x.getFile(), dir: "" }))));
@@ -517,7 +516,6 @@ const A = {
   async vperson(d) { const p = L[cur], on = p.people.includes(d.id); await change({ [on ? "removePeople" : "addPeople"]: [d.id] }); p.people = on ? p.people.filter((x) => x !== d.id) : [...p.people, d.id]; const y = $("#viewer").scrollTop; viewer(cur); $("#viewer").scrollTop = y; },
   newalbum: () => sheet({ title: "Nieuw album", body: h`<form id="nalbum"><label>Naam<input id="na" maxlength="60" required></label><button class="b">Maken</button></form>` }, (s) => { $("#nalbum", s).onsubmit = async (e) => { e.preventDefault(); try { const { id } = await api("album_add", { name: $("#na").value }); const home = await api("home"); S.albums = home.albums; s.close(); L[cur].album = null; await A.valbum({ id }); } catch (x) { toast(x.message); } }; }),
   orig: () => download(L[cur]),
-  async vday() { await api("photo_day", { id: L[cur].id }); $("#viewer").close(); toast("Je foto doet mee vandaag."); location.hash = "vandaag"; go("vandaag"); },
   async vdel() { if (!(await sure("Foto verwijderen?", "Het origineel gaat naar de prullenbak van Google Drive en is daar nog 30 dagen terug te halen.", "Verwijderen"))) return; await change({}, "photo_delete"); $("#viewer").close(); toast("Foto verwijderd."); go(); },
   bulk(d) {
     const ids = [...picked], done = async (p) => { if (p.app) { await setApp(ids, p.app); } else await api("photo_edit", { ids, ...p }); $("#sheet").close(); toast(`${plural(ids.length, "foto", "foto's")} aangepast.`); picked = new Set(); go(); };
@@ -541,15 +539,19 @@ const A = {
   }),
   async claim(d) { await api("pack_claim", { id: d.id }); go(); }, async packdel(d) { await api("pack_delete", { id: d.id }); go(); },
   async lock() { await api("loc_admin", { locked: !D.locked }); go(); }, async correct(d) { await api("loc_admin", { correct: d.id }); go(); },
-  settings: () => sheet({ title: S.me.name, body: h`${adm() && h`<div class="stack"><h3>Clubgenoten uitnodigen</h3><p>Wie deze link opent, kiest zijn naam en een eigen pincode.</p><input id="inv" readonly value="${location.origin + location.pathname}#code=${S.code}" aria-label="Uitnodigingslink"><button class="b" id="copy">Kopieer link</button></div>
+  async settings() { const g = await api("kies_gezicht_wie").catch(() => null); sheet({ title: S.me.name, body: h`${adm() && h`<div class="stack"><h3>Clubgenoten uitnodigen</h3><p>Wie deze link opent, kiest zijn naam en een eigen pincode.</p><input id="inv" readonly value="${location.origin + location.pathname}#code=${S.code}" aria-label="Uitnodigingslink"><button class="b" id="copy">Kopieer link</button></div>
     <form id="dates"><h3>Datums voor het aftellen</h3><label>Lustrumweekend<input type="date" id="d-w" value="${S.weekend}"></label><label>Vakantie<input type="date" id="d-h" value="${S.holiday}"></label><button class="b o">Opslaan</button></form>
     <div><h3>Leden</h3><p class="mut">De redactie kiest foto's voor het boek en mag alles opruimen.</p>${S.members.filter((m) => m.id !== S.me.id).map((m) => h`<div class="item"><span class="grow">${m.name}</span><select data-role="${m.id}" aria-label="Rol van ${m.name}" style="width:auto">${opts([["lid", "Lid"], ["redactie", "Redactie"], ["beheer", "Beheerder"]], m.role)}</select><button class="t" data-reset="${m.id}">Nieuwe pin</button></div>`)}</div>
-    <div class="stack" style="gap:8px;justify-items:start"><h3>Google Drive</h3><p>${S.drive ? `Gekoppeld. Er staat ${mb(S.bytes)} aan originelen in je Drive.` : "Nog niet gekoppeld."}</p><button class="b o" data-a="drive">${S.drive ? "Opnieuw koppelen" : "Koppelen"}</button>${S.drive && h`<button class="b" data-a="importeer">Fotomap uit Drive toevoegen</button>`}</div>`}<button class="b o" data-a="logout">Uitloggen op dit apparaat</button>` }, (s) => {
+    <div class="stack" style="gap:8px;justify-items:start"><h3>Google Drive</h3><p>${S.drive ? `Gekoppeld. Er staat ${mb(S.bytes)} aan originelen in je Drive.` : "Nog niet gekoppeld."}</p><button class="b o" data-a="drive">${S.drive ? "Opnieuw koppelen" : "Koppelen"}</button>${S.drive && h`<button class="b" data-a="importeer">Fotomap uit Drive toevoegen</button>`}</div>`}
+    ${g?.leden && h`<div><h3>Gezichten herkennen</h3><p class="mut">Zet je vaak genoeg bij foto's wie erop staat, dan vult de app dezelfde persoon zelf in op de rest. Dat gebeurt alleen in deze app. Klopt een naam niet, haal hem weg bij de foto.</p>
+      <label class="item"><span class="grow"><b>Herken mij op foto's</b></span><input type="checkbox" id="gz" ${g.ik && "checked"}></label>
+      ${g.leden.map((m) => h`<div class="item"><span class="grow">${who(m.id)}</span><span class="mut">${!m.aan ? "Uit" : m.bekend ? `Herkend, ${plural(m.app, "foto", "foto's")} erbij gevonden` : m.zelf < g.genoeg ? `Nog ${plural(g.genoeg - m.zelf, "foto", "foto's")} met naam nodig` : "Nog meer foto's nodig, liefst alleen"}</span></div>`)}</div>`}<button class="b o" data-a="logout">Uitloggen op dit apparaat</button>` }, (s) => {
     const t = (f) => async (e) => { e?.preventDefault?.(); try { await f(e); } catch (x) { toast(x.message); } };
     if ($("#copy", s)) { $("#copy", s).onclick = t(async () => { await navigator.clipboard.writeText($("#inv").value); toast("Link gekopieerd."); }); $("#dates", s).onsubmit = t(async () => { await api("admin", { weekend: $("#d-w").value || null, holiday: $("#d-h").value || null }); toast("Opgeslagen."); go(); }); }
     $$("[data-role]", s).forEach((x) => (x.onchange = t(async () => { await api("admin", { id: x.dataset.role, role: x.value }); toast("Rol aangepast."); go(); })));
     $$("[data-reset]", s).forEach((x) => (x.onclick = t(async () => { await api("admin", { resetPin: x.dataset.reset }); toast(`${who(x.dataset.reset)} kiest bij het inloggen een nieuwe pincode.`); })));
-  }),
+    if ($("#gz", s)) $("#gz", s).onchange = t(async () => { const on = $("#gz", s).checked; await api("kies_gezicht_ik", { aan: on }); toast(on ? "De app herkent je weer." : "De app zet je naam niet meer vanzelf bij foto's."); });
+  }); },
   async drive() {
     const i = await api("drive_info");
     sheet({ title: "Google Drive koppelen", body: h`<p>Doe dit op een laptop, met het Google-account waar je 200 GB op staat. Heb je meer accounts, kijk dan rechtsboven in script.new of je in het goede zit. De app krijgt alleen toegang tot de map die hij zelf aanmaakt, niet tot de rest van je Drive.</p>
