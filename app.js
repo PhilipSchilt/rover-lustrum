@@ -494,7 +494,7 @@ async function uitsnede(p, klaar, terug) {
 
 /* ---------- spelletjes ---------- */
 let G = null; // de ronde waar je in zit; blijft staan als je even naar een ander scherm gaat
-const GAMES = { zoom: ["Ingezoomd", "Je ziet een stukje. Wie is dit?"], jaar: ["Raad het jaar", "Eén foto. Welk jaar was dit?"], eerder: ["Wat was eerder?", "Twee foto's. Tik op de oudste."], quote: ["Wie zei dit?", "Eén uitspraak, vier verdachten."], lijst: ["Wat was dit lijstje?", "Je ziet de volgorde. Waar ging het over?"] };
+const GAMES = { bollen: ["Gok de clubgenoot", "Je ziet alleen zijn bolletjes. Wie is dit?"], zoom: ["Ingezoomd", "Je ziet een stukje. Wie is dit?"], jaar: ["Raad het jaar", "Eén foto. Welk jaar was dit?"], eerder: ["Wat was eerder?", "Twee foto's. Tik op de oudste."], quote: ["Wie zei dit?", "Eén uitspraak, vier verdachten."], lijst: ["Wat was dit lijstje?", "Je ziet de volgorde. Waar ging het over?"] };
 // Bij Ingezoomd: hoeveel gezichten hoog het stukje is, na elke keer uitzoomen. Daarna de hele foto.
 const ZOOM = [0.42, 0.8, 1.6, 4];
 async function lens() {
@@ -512,7 +512,7 @@ async function lens() {
 const tijd = (s) => (s ? `${dt(s, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}, ${s.slice(11, 16)}` : "");
 screens.spel = () => {
   if (G) return G.i < G.qs.length ? vraag() : uitslag();
-  const wait = { zoom: D.wie < 5 && `Gaat open met vijf foto's waarvan zeker is wie erop staat, nu ${D.wie}`, jaar: D.years < 3 && `Gaat open met foto's uit drie verschillende jaren, nu ${D.years}`, eerder: D.hours < 6 && "Gaat open als er meer foto's met een opnametijd zijn", quote: D.playable < 4 && `Gaat open met vier quotes van anderen, nu ${D.playable}`, lijst: !(D.lijsten > 3) && "Gaat open als de oude lijstjes erin staan" };
+  const wait = { bollen: !(D.bolwie > 4) && `Gaat open met vijf clubgenoten die twee of meer bolletjes hebben, nu ${D.bolwie ?? 0}`, zoom: D.wie < 5 && `Gaat open met vijf foto's waarvan zeker is wie erop staat, nu ${D.wie}`, jaar: D.years < 3 && `Gaat open met foto's uit drie verschillende jaren, nu ${D.years}`, eerder: D.hours < 6 && "Gaat open als er meer foto's met een opnametijd zijn", quote: D.playable < 4 && `Gaat open met vier quotes van anderen, nu ${D.playable}`, lijst: !(D.lijsten > 3) && "Gaat open als de oude lijstjes erin staan" };
   const top = D.rank[0]?.points || 1;
   return h`${wall("Spel", "Wie kent de club het best?", { strip: strip() })}<div class="in"><section class="todos">${D.arcade.filter((k) => !k.id.includes(".")).map((k) => h`<button class="todo game" data-a="arcade" data-id="${k.id}"><img class="thumb" src="arcade/${k.id}.png" alt=""><span><b>${k.titel}</b><span class="mut">${k.uitleg}${k.lijst[0] && ` Record: ${k.lijst[0].naam}, ${k.lijst[0].punten}`}</span></span></button>`)}${Object.entries(GAMES).map(([k, [t, u]]) => h`<button class="todo game" data-a="play" data-id="${k}" ${raw(wait[k] ? "disabled" : "")}>${thumb()}<span><b>${t}</b><span class="mut">${wait[k] || u}</span></span></button>`)}</section>
     <section class="stack"><h2>Ranglijst</h2>${D.rank.length ? h`<ol class="rank">${D.rank.map((r) => h`<li class="${r.id === S.me.id ? "me" : ""}"><s style="width:${(r.points / top) * 100}%"></s>${kop(r.id)}<span>${r.name}</span><b>${r.points}</b></li>`)}</ol><p class="mut">Je beste ronde van elk spel telt.</p>` : h`<p>Nog niemand heeft gespeeld. De eerste staat meteen bovenaan.</p>`}</section>${full()}
@@ -530,9 +530,10 @@ function vraag() {
     ${G.game === "jaar" ? h`<img class="big" src="${pic(q.photos[0]).g}" alt="Clubfoto, het jaar moet je raden"><div class="years">${q.opts.map((y) => btn(y, y))}</div>`
     : G.game === "zoom" ? h`<div class="lens" style="--f:url('${pic(q.photo).g}')"><img src="${pic(q.photo).g}" alt="Ingezoomd stukje van een clubgenoot" style="opacity:${r ? 1 : 0}"></div><div class="namen">${S.members.map((m) => btn(m.id, m.name))}</div>`
     : G.game === "eerder" ? h`<div class="duo">${q.photos.map((id, i) => h`<button class="${mark(i)}" data-a="answer" data-id="${i}" ${raw(r ? "disabled" : "")} aria-label="Foto ${i + 1} is ouder"><img src="${pic(id).g}" alt="Foto ${i + 1}">${r && h`<span>${tijd(r.taken[i])}</span>`}</button>`)}</div>`
+    : G.game === "bollen" ? h`<div class="raadbol ${q.bol.length > 6 ? "veel" : ""}">${q.bol.map((x) => { const b = G.bol.get(x.id); return h`<div class="${x.dicht && !r ? "dicht" : ""}">${b && bolrond(b)}<span>${x.naam}</span></div>`; })}</div><div class="in opts">${q.opts.map((id) => btn(id, who(id)))}</div>`
     : G.game === "lijst" ? h`<ol class="rl kort">${q.rij.map((n, i) => h`<li><b>${i + 1}</b><span>${n}</span></li>`)}</ol><div class="in opts">${q.opts.map((t) => btn(t, t))}</div>`
     : h`<blockquote>${q.text}</blockquote><div class="in opts">${q.opts.map((id) => btn(id, who(id)))}</div>`}
-    <div class="in next" aria-live="polite">${r && G.game === "lijst" ? boekstem(r.lijst, r.mijn) : ""}${r ? h`<div class="grow"><b>${say}</b><span class="mut">${G.game === "jaar" ? dt(r.taken[0]) : G.game === "zoom" ? `Dit is ${who(r.good)}${r.taken[0] ? `, ${dt(r.taken[0])}` : ""}` : G.game === "lijst" ? r.good + (r.context ? `, ${r.context}` : "") : G.game === "quote" ? who(r.good) + (r.context ? `, ${r.context}` : "") : `${r.points} punten`}</span></div><button class="b" data-a="nextq">${r.done ? "Uitslag" : "Volgende"}</button>` : G.game === "zoom" ? h`<p class="grow mut" id="worth">Nu goed is ${100 - 25 * G.z} punten</p><button class="b o" data-a="zoomout" ${raw(G.z > 2 ? "disabled" : "")}>Zoom uit</button>` : ""}</div></div>`;
+    <div class="in next" aria-live="polite">${r && G.game === "lijst" ? boekstem(r.lijst, r.mijn) : ""}${r ? h`<div class="grow"><b>${say}</b><span class="mut">${G.game === "jaar" ? dt(r.taken[0]) : G.game === "zoom" ? `Dit is ${who(r.good)}${r.taken[0] ? `, ${dt(r.taken[0])}` : ""}` : G.game === "bollen" ? `Dit is ${who(r.good)}` : G.game === "lijst" ? r.good + (r.context ? `, ${r.context}` : "") : G.game === "quote" ? who(r.good) + (r.context ? `, ${r.context}` : "") : `${r.points} punten`}</span></div><button class="b" data-a="nextq">${r.done ? "Uitslag" : "Volgende"}</button>` : G.game === "zoom" ? h`<p class="grow mut" id="worth">Nu goed is ${100 - 25 * G.z} punten</p><button class="b o" data-a="zoomout" ${raw(G.z > 2 ? "disabled" : "")}>Zoom uit</button>` : ""}</div></div>`;
 }
 function uitslag() {
   const max = G.qs.length * 100, i = D.rank.findIndex((r) => r.id === S.me.id);
@@ -918,12 +919,12 @@ const A = {
       klaar: async (r, rol) => { const u = await api("kies_arcade_score", { spel: van(rol), ...r }); l = (await api("kies_arcade_home")).spellen; return u; } });
   },
   async play({ id }) {
-    const r = await (id === "lijst" ? api("kies_oud_start") : api("spel_start", { game: id }));
-    G = { ...r, i: 0, z: 0, score: 0, res: null, pics: Object.fromEntries(r.photos.map((p) => [p.id, p])) };
+    const bol = id === "bollen" && new Map((await bollen()).map((b) => [b.id, b])), r = await (bol ? api("kies_bolspel_start") : id === "lijst" ? api("kies_oud_start") : api("spel_start", { game: id }));
+    G = { ...r, bol, i: 0, z: 0, score: 0, res: null, pics: Object.fromEntries(r.photos.map((p) => [p.id, p])) };
     const round = G; (id === "zoom" ? r.qs.map((q) => G.pics[q.photo]) : r.photos).forEach((p) => (new Image().src = p.g));
     draw(); scrollTo(0, 0);
   },
-  async answer({ id }) { if (G.res) return; const r = await api(G.game === "lijst" ? "kies_oud_answer" : "spel_answer", { round: G.round, i: G.i, a: ["quote", "zoom", "lijst"].includes(G.game) ? id : +id, z: G.z }); G.mine = id; G.res = r; G.score = r.score; draw(); $("[data-a=nextq]").focus({ preventScroll: true }); $(".next").scrollIntoView({ block: "nearest" }); },
+  async answer({ id }) { if (G.res) return; const r = await api(G.game === "bollen" ? "kies_bolspel_answer" : G.game === "lijst" ? "kies_oud_answer" : "spel_answer", { round: G.round, i: G.i, a: ["quote", "zoom", "lijst", "bollen"].includes(G.game) ? id : +id, z: G.z }); G.mine = id; G.res = r; G.score = r.score; draw(); $("[data-a=nextq]").focus({ preventScroll: true }); $(".next").scrollIntoView({ block: "nearest" }); },
   async boekstem(d) { const ja = d.v === "true"; await api("kies_oud_stem", { id: d.id, ja }); if (view !== "spel") return go(); if (G?.res) { G.res.mijn = ja; draw(); } },
   async oudweg(d) { if (await sure("Lijstje weghalen?", "Het verdwijnt uit het spel en uit dit overzicht.", "Weghalen")) { await api("kies_oud_weg", { id: d.id }); go(); } },
   zoomout() { G.z++; lens(); $("#worth").textContent = `Nu goed is ${100 - 25 * G.z} punten`; $("[data-a=zoomout]").disabled = G.z > 2; },
