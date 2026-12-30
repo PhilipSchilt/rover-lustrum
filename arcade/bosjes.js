@@ -1,40 +1,9 @@
 // 8-bitspel: van de sociëteit naar de flat, onderweg zo veel mogelijk bosjes, zonder handhaving.
 // start({ naam, titel, lijst, klaar, sluit }): naam en ranglijst komen van de app, hier staat geen clubgenoot in.
-import { T, W, H, START, DEUR, plattegrond, dicht, achtergrond, gloed, tekeningen } from "./wereld.js";
+import { CSS, geluid } from "./kast.js?v=2";
+import { T, W, H, START, DEUR, plattegrond, dicht, achtergrond, gloed, tekeningen } from "./wereld.js?v=2";
 
 const NACHT = 130, POEP = 1.25, MIN = 3, ZICHT = 5.2, HOEK = 0.62, RAND = 0.3;
-const CSS = `
-.a8{position:fixed;inset:0;z-index:99;background:#0b0d1a;color:#fff6dc;font:400 11px/1.6 "Press Start 2P",monospace;display:flex;flex-direction:column;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-.a8 *{box-sizing:border-box}.a8 [hidden]{display:none!important}.a8.stil .a8-pad{display:none}.a8 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}.a8 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.a8-hud{display:flex;gap:14px;align-items:center;padding:8px 10px;min-height:44px;white-space:nowrap}.a8-hud .g{flex:1}.a8-hud b{font-weight:400;color:#ffd75e}.a8-hud .r{color:#ff5b57;font:16px/1 sans-serif;letter-spacing:1px}.a8-hud button{min-width:40px;min-height:40px;padding:0 4px}
-.a8-beeld{flex:1;position:relative;overflow:hidden;min-height:0}.a8 canvas{position:absolute;left:0;top:0;image-rendering:pixelated;image-rendering:crisp-edges;image-rendering:pixelated}
-.a8-roep{position:absolute;left:0;right:0;top:14%;text-align:center;font-size:15px;text-shadow:2px 2px 0 #000;pointer-events:none;padding:0 12px}
-.a8-pad{display:none;height:clamp(150px,25dvh,210px);background:#0b4a2b;border-top:4px solid #f3c95b;position:relative;touch-action:none}
-.a8-pad.aan{display:block}.a8-kruis{position:absolute;left:max(18px,env(safe-area-inset-left));top:50%;width:132px;height:132px;margin-top:-66px}
-.a8-kruis::before,.a8-kruis::after{content:"";position:absolute;background:#06291a;border-radius:6px}.a8-kruis::before{left:44px;top:0;width:44px;height:132px}.a8-kruis::after{top:44px;left:0;height:44px;width:132px}
-.a8-kruis i{position:absolute;z-index:1;left:44px;top:44px;width:44px;height:44px;border-radius:50%;background:#f3c95b;box-shadow:inset 0 -4px 0 #b98f2c}
-.a8 .a8-poep{position:absolute;right:max(22px,env(safe-area-inset-right));top:50%;margin-top:-52px;width:104px;height:104px;border-radius:50%;background:#d8433b;box-shadow:0 7px 0 #8c1f22;font-size:13px;text-shadow:1px 1px 0 #7a1a1c}.a8 .a8-poep.in{transform:translateY(6px);box-shadow:0 1px 0 #8c1f22}.a8 .a8-poep.kan{background:#ffd75e;color:#4a2f12;box-shadow:0 7px 0 #a67c1c;text-shadow:none}
-.a8-menu{position:absolute;inset:0;background:#0b0d1ad9;overflow:auto;touch-action:pan-y;display:grid;padding:16px}.a8-menu>div{margin:auto;max-width:460px;width:100%;display:grid;gap:16px}.a8-menu h1{font:inherit;font-size:clamp(19px,6vw,30px);line-height:1.4;color:#ffd75e;margin:0;text-shadow:3px 3px 0 #8c1f22;letter-spacing:0}.a8-menu p{margin:0;font-size:11px;line-height:1.8;max-width:none}
-.a8-menu .rij{display:flex;gap:12px;flex-wrap:wrap}.a8 .a8-knop{background:#d8433b;min-height:52px;padding:10px 18px;box-shadow:0 5px 0 #8c1f22;font-size:13px}.a8 .a8-knop:active{transform:translateY(4px);box-shadow:0 1px 0 #8c1f22}.a8 .a8-knop.o{background:#2736a0;box-shadow:0 5px 0 #161f66}
-.a8-menu ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}.a8-menu li{display:flex;gap:10px}.a8-menu li span{flex:1;overflow:hidden;text-overflow:ellipsis}.a8-menu li.ik{color:#ffd75e}.a8-uitleg{display:grid;grid-template-columns:36px 1fr;gap:10px 12px;align-items:center}.a8-uitleg canvas{position:static;justify-self:center}
-@media(orientation:landscape) and (max-height:520px){.a8-hud{min-height:36px;padding:2px 12px}.a8-pad.aan{position:absolute;inset:auto 0 0;height:160px;background:none;border:0;pointer-events:none}.a8-pad>*{pointer-events:auto;opacity:.82}}
-`;
-
-/* ---------- geluid: alleen blokgolven ---------- */
-function geluid() {
-  let ac = null, uit = false, klok = 0, stap = 0, spoor = null; try { uit = localStorage.getItem("rover.arcade-stil") === "1"; } catch { /* geblokkeerd */ }
-  const toon = (f, t0, d, v = 0.05, soort = "square", f2) => { if (!ac || uit) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + t0; o.type = soort; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.linearRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(v, t); g.gain.linearRampToValueAtTime(0.0001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + 0.02); };
-  const N = (n) => 110 * 2 ** (n / 12), BAS = [0, 0, 7, 0, 3, 3, 10, 3, 5, 5, 12, 5, 7, 7, 14, 10], LIED = [24, 0, 27, 0, 31, 29, 27, 0, 26, 0, 27, 24, 0, 0, 22, 0, 24, 0, 27, 0, 31, 34, 36, 0, 34, 31, 29, 27, 26, 0, 22, 0];
-  return {
-    wek() { try { ac ??= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume(); } catch { /* geen geluid */ } },
-    stil: () => uit, wissel() { uit = !uit; try { localStorage.setItem("rover.arcade-stil", uit ? "1" : "0"); } catch { /* geblokkeerd */ } },
-    muziek(aan, snel) { const ms = snel ? 105 : 150; if (spoor && (!aan || ms !== klok)) { clearInterval(spoor); spoor = null; } klok = ms; if (aan && !spoor) spoor = setInterval(() => { const b = BAS[(stap >> 1) % 16], l = LIED[stap % 32]; if (stap % 2 === 0) toon(N(b), 0, 0.13, 0.035, "triangle"); if (l) toon(N(l + 12), 0, 0.1, 0.012); stap++; }, ms); },
-    prr() { for (let i = 0; i < 7; i++) toon(95 - i * 7 + (i % 2) * 22, i * 0.05, 0.05, 0.06, "sawtooth"); }, plop() { toon(320, 0, 0.09, 0.06, "square", 90); toon(660, 0.1, 0.07); toon(990, 0.17, 0.12); },
-    zie() { toon(880, 0, 0.08, 0.06); toon(1320, 0.09, 0.14, 0.06); }, boete() { [440, 370, 311, 220].forEach((f, i) => toon(f, i * 0.14, 0.14, 0.06)); }, pak() { toon(660, 0, 0.06); toon(880, 0.06, 0.06); toon(1175, 0.12, 0.1); },
-    thuis() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => toon(f, i * 0.12, 0.13, 0.05)); }, dicht() { clearInterval(spoor); spoor = null; ac?.close(); ac = null; },
-  };
-}
-
 /* ---------- zoeken en kijken ---------- */
 const BUUR = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 function afstanden(m, x, y) { const d = new Int16Array(W * H).fill(-1), q = [(y | 0) * W + (x | 0)]; d[q[0]] = 0; for (let i = 0; i < q.length; i++) { const p = q[i], a = p % W, b = (p / W) | 0; for (const [u, v] of BUUR) { const n = (b + v) * W + a + u; if (d[n] < 0 && !dicht(m, a + u, b + v)) { d[n] = d[p] + 1; q.push(n); } } } return d; }
