@@ -224,15 +224,40 @@ function vernieuw() {
 }
 addEventListener("visibilitychange", () => kijkNieuw(true)); addEventListener("pageshow", (e) => e.persisted && kijkNieuw(true)); setTimeout(() => kijkNieuw(true), 1500); setInterval(() => kijkNieuw(false), 3e5);
 
+/* ---------- meldingen op je telefoon ---------- */
+const meldKan = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const meldAan = () => meldKan() && Notification.permission === "granted" && !!store.get("meld", 0);
+// Op een iPhone kan het alleen vanuit de app op je beginscherm
+const meldEerstApp = () => IPHONE && !alsApp();
+const meldTip = () => !appTip() && (ANDROID || IPHONE) && meldKan() && !meldEerstApp() && !meldAan() && Notification.permission !== "denied" && !store.get("meldweg", 0);
+async function meldZet(nieuw) {
+  const { pub } = await api("kies_meld_home"); if (!pub) throw new Error("Meldingen zijn nog niet klaar. Probeer het straks nog eens.");
+  await navigator.serviceWorker.register("sw.js"); const reg = await navigator.serviceWorker.ready, o = { userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(pub.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt()) };
+  let sub; try { sub = await reg.pushManager.subscribe(o); } catch (e) { const oud = await reg.pushManager.getSubscription(); if (!oud) throw new Error("Dit lukt niet in deze browser. Probeer het in " + (IPHONE ? "de app op je beginscherm." : "Chrome.")); await oud.unsubscribe(); sub = await reg.pushManager.subscribe(o); }
+  const { endpoint, keys } = sub.toJSON(); await api("kies_meld_aan", { endpoint, ...keys, nieuw }); store.set("meld", 1); store.set("melddag", S.today);
+}
+const meldAf = async () => { store.set("meld", 0); try { const sub = await (await navigator.serviceWorker?.getRegistration())?.pushManager.getSubscription(); if (sub) { await api("kies_meld_uit", { endpoint: sub.endpoint }); await sub.unsubscribe(); } } catch { /* dan loopt hij vanzelf af */ } };
+// het adres van een telefoon kan veranderen: één keer per dag bijwerken
+const meldBij = () => { if (meldAan() && store.get("melddag", "") !== S.today) meldZet(false).catch(() => {}); };
+navigator.serviceWorker?.addEventListener("message", (e) => { if (/^#\w/.test(e.data?.naar ?? "") && !document.querySelector(".a8")) location.hash = e.data.naar; });
+const meldBlok = (w = "als de paklijst open is") => (meldEerstApp() ? h`<p>Wil je een melding ${w}? Zet Rover dan eerst op je beginscherm. Open hem daar en zet de meldingen aan.</p><button class="b o" data-a="app">Zet op je beginscherm</button>`
+  : !meldKan() ? h`<p class="mut">Meldingen werken niet in deze browser.</p>` : meldAan() ? h`<p>Meldingen staan aan op dit apparaat. Je krijgt bericht ${w}.</p><button class="t" data-a="meldaf">Meldingen uitzetten</button>`
+  : Notification.permission === "denied" ? h`<p>Meldingen zijn geblokkeerd voor deze site. Je zet ze weer aan in de instellingen van je ${alsApp() ? "telefoon, bij de app Rover" : "browser, bij de rechten van deze site"}.</p>`
+  : h`<p>Je krijgt bericht op je telefoon ${w}.</p><button class="b" data-a="meldaan">Zet meldingen aan</button>`);
+// Een paklijst gaat een week van tevoren open. Tot die tijd geeft de database hem ook niet vrij.
+const reisdag = (v) => (v === "weekend" ? S.weekend : S.holiday), tasOpen = (v) => { const d = reisdag(v), n = d ? days(d) : -1; return n >= 0 && n <= 7; };
+
 const screens = {
   vandaag() {
-    const w = S.winners[0], tops = Array.from({ length: 9 }, thumb), vv = D.vak?.polls.filter((q) => q.open && !q.voted).length ?? 0, wd = S.weekend && days(S.weekend) >= 0 ? days(S.weekend) : 1e9, vd = S.holiday && days(S.holiday) >= 0 ? days(S.holiday) : 1e9, eerst = vd < wd ? "vakantie" : "weekend", old = Array.from({ length: 6 }, next).filter(Boolean), order = [...S.day].sort((a, b) => b.likes - a.likes);
+    const w = S.winners[0], tops = Array.from({ length: 12 }, thumb), vv = D.vak?.polls.filter((q) => q.open && !q.voted).length ?? 0, old = Array.from({ length: 6 }, next).filter(Boolean), order = [...S.day].sort((a, b) => b.likes - a.likes);
     const ev = [["weekend", "lustrumweekend"], ["holiday", "vakantie"]].filter(([k]) => S[k] && days(S[k]) >= 0).map(([k, t]) => (days(S[k]) ? `Nog ${plural(days(S[k]), "dag", "dagen")} tot ${k === "weekend" ? "het" : "de"} ${t}` : `Vandaag begint ${k === "weekend" ? "het" : "de"} ${t}`)).join(". ");
     return h`${wall(h`Foto van<br>vandaag`, ev || dt(S.today, { weekday: "long", day: "numeric", month: "long" }), {
       btn: h`<a class="t ik" href="#wie-${S.me.id}">${kop(S.me.id)}${S.me.name}</a>`,
       under: order.length ? h`<div class="hang">${order.map((p) => framed(p, "day"))}</div>`
         : h`<div class="none"><b>Nog even<br>geduld.</b><span>Elke dag komt hier vanzelf een nieuwe.</span></div>`,
     })}<div class="in"><section class="todos">
+      ${["weekend", "vakantie"].filter(tasOpen).map((v) => h`<a class="todo" href="#${v}-paklijst">${tops.shift()}<span><b>De paklijst staat klaar</b><span class="mut">${days(reisdag(v)) ? `Nog ${plural(days(reisdag(v)), "dag", "dagen")} tot ${v === "weekend" ? "het weekend" : "de vakantie"}` : "Vandaag gaan we"}</span></span></a>`)}
+      ${meldTip() && h`<button class="todo" data-a="meldvraag"><img class="thumb appicoon" src="icon-192.png" alt=""><span><b>Zet meldingen aan</b><span class="mut">Dan hoor je het als de paklijst open is</span></span></button>`}
       ${appTip() && h`<button class="todo" data-a="app"><img class="thumb appicoon" src="icon-192.png" alt=""><span><b>Zet op je beginscherm</b><span class="mut">Dan opent Rover als een gewone app</span></span></button>`}
       ${adm() && !S.drive && h`<button class="todo" data-a="drive"><span><b>Koppel je Google Drive</b><span class="mut">Tot die tijd kan niemand foto's uploaden</span></span></button>`}
       <button class="todo" data-a="upload">${tops.shift()}<span><b>Gooi je foto's erin</b><span class="mut">Voor het boek, uit je fotorol en niet uit WhatsApp</span></span></button>
@@ -242,8 +267,7 @@ const screens = {
       ${S.openPolls > 0 && h`<a class="todo" href="#polls">${tops.shift()}<span><b>${plural(S.openPolls, "lijstje", "lijstjes")} te gaan</b><span class="mut">Je moet nog stemmen</span></span></a>`}
       ${!S.guessed && !S.locDone && h`<button class="todo" data-a="tab" data-w="weekend" data-id="locatie">${tops.shift()}<span><b>Waar is het weekend?</b><span class="mut">Jouw gok ontbreekt nog</span></span></button>`}
       ${vv > 0 && h`<button class="todo" data-a="tab" data-w="vakantie" data-id="vragen">${tops.shift()}<span><b>${plural(vv, "vakantievraag", "vakantievragen")}</b><span class="mut">Je moet nog stemmen</span></span></button>`}
-      ${D.vak && !Object.keys(geheim).length && h`<button class="todo" data-a="tab" data-w="vakantie" data-id="voorspel">${tops.shift()}<span><b>Voorspel de vakantie</b><span class="mut">Wat gaat er mis in Nicaragua? Niemand ziet van wie het komt</span></span></button>`}
-      <button class="todo" data-a="tab" data-w="${eerst}" data-id="paklijst">${tops.shift()}<span><b>Tas inpakken</b><span class="mut">Voor ${eerst === "weekend" ? "het weekend" : "de vakantie"}</span></span></button></section>
+      ${D.vak && !Object.keys(geheim).length && h`<button class="todo" data-a="tab" data-w="vakantie" data-id="voorspel">${tops.shift()}<span><b>Voorspel de vakantie</b><span class="mut">Wat gaat er mis in Nicaragua? Niemand ziet van wie het komt</span></span></button>`}</section>
       ${old.length > 5 && h`<section class="stack"><h2>Weet je nog?</h2><div class="grid mix">${old.map((p) => shot(p, "tile"))}</div></section>`}
       <section class="stack"><div class="row sp"><h2>De club</h2><a class="t" href="#club">Iedereen en alle bolletjes</a></div>${koppen()}</section>
       <section class="stack"><h2>Het boek tot nu toe</h2><div class="nums"><div><b>${S.total}</b>foto's</div><div><b>${S.total - S.unsorted}</b>gesorteerd</div><div><b>${S.chosen}</b>gekozen</div></div>
@@ -348,7 +372,7 @@ function klok(v) {
   if (n === 0) return h`<div class="klok leeg"><b>Vandaag gaan we!</b>${zet}</div>`;
   return h`<div class="klok" data-tot="${d}" role="timer" aria-label="Nog ${plural(n, "dag", "dagen")}">${["dagen", "uur", "min", "sec"].map((t) => h`<span aria-hidden="true"><b>00</b>${t}</span>`)}${zet}</div>`;
 }
-const tik = () => { const k = $(".klok[data-tot]"); if (!k) return; const [j, m, d] = k.dataset.tot.split("-").map(Number), s = Math.floor((new Date(j, m - 1, d) - Date.now()) / 1000); if (s <= 0) return draw(); [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60].forEach((x, i) => { const b = $$("b", k)[i], t = String(x).padStart(i ? 2 : 1, "0"); if (b.textContent !== t) b.textContent = t; }); };
+let tikte = 0; const tik = () => $$(".klok[data-tot]").forEach((k) => { const [j, m, d] = k.dataset.tot.split("-").map(Number), s = Math.floor((new Date(j, m - 1, d) - Date.now()) / 1000); if (s <= 0) { if (Date.now() - tikte > 6e4 && !middenin()) { tikte = Date.now(); go(); } return; } [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60].forEach((x, i) => { const b = $$("b", k)[i], t = String(x).padStart(i ? 2 : 1, "0"); if (b.textContent !== t) b.textContent = t; }); });
 setInterval(tik, 1000);
 function reis(v) {
   const seg = h`<div class="seg">${(v === "weekend" ? [["locatie", "Locatie"], ["paklijst", "Paklijst"]] : [["voorspel", "Voorspellen"], ["vragen", "Stemmen"], ["paklijst", "Paklijst"]]).map(([k, t]) => h`<button data-a="tab" data-w="${v}" data-id="${k}" ${pr(sub[v] === k)}>${t}</button>`)}</div>`, onder = h`${klok(v)}${seg}`;
@@ -363,6 +387,8 @@ function reis(v) {
       <section><h2>Alle gokken</h2>${D.all ? D.all.map((g) => h`<div class="guess"><div class="row">${face(g.by)}<b class="grow">${g.place}</b>${g.correct && h`<span class="tag">Goed gegokt</span>`}</div><p class="mut">${who(g.by)}${g.why && `: ${g.why}`}</p>${adm() && D.answer && h`<button class="t" data-a="correct" data-id="${g.by}">${g.correct ? "Toch niet goed" : "Goed rekenen"}</button>`}</div>`) : h`<p style="padding-top:8px">Eerst zelf gokken, dan pas spieken.</p>`}</section>
       ${adm() && h`<section><form id="answer"><h2>Voor de beheerder</h2><p class="mut">Zodra je de locatie opslaat, ziet iedereen het antwoord.</p><label>De echte locatie<input id="a-place" maxlength="80" value="${D.answer}"></label><div class="row"><button class="b">Onthullen</button>${!D.answer && h`<button type="button" class="b o" data-a="lock">${D.locked ? "Gokken weer openen" : "Gokken sluiten"}</button>`}</div></form></section>`}</div>`;
   }
+  if (D.dicht) return h`${wall("Inpakken", "De paklijst is nog dicht", { under: onder, strip: strip() })}<div class="in"><section class="stack tasdicht"><h2>${D.open ? "De paklijst gaat open over" : "De paklijst is nog dicht"}</h2>
+    ${D.open ? h`<div class="klok" data-tot="${D.open}" role="timer" aria-label="Nog ${plural(days(D.open), "dag", "dagen")}">${["dagen", "uur", "min", "sec"].map((t) => h`<span aria-hidden="true"><b>00</b>${t}</span>`)}</div><p>Op ${dt(D.open, { weekday: "long", day: "numeric", month: "long" })}, een week voor ${v === "weekend" ? "het weekend" : "de vakantie"}.</p>` : h`<p>Hij gaat een week van tevoren open. De datum volgt nog.</p>`}</section><section class="stack"><h2>Meldingen</h2>${meldBlok()}</section>${full()}</div>`;
   const cats = [...new Set(D.items.map((i) => i.category))], own = D.items.filter((i) => !i.shared), done = own.filter((i) => i.done).length;
   return h`${wall("Inpakken", `${done} van ${own.length} zit in je tas`, { under: onder, strip: strip() })}<div class="in">
     ${cats.map((c, i) => h`${i % 2 === 1 && full()}<section><h2>${c}</h2>${D.items.filter((i) => i.category === c).map((i) => h`<div class="item">${i.shared
@@ -853,6 +879,10 @@ const A = {
   },
   async book(d) { await assign({ book: d.id }, (s) => split(s, (p) => p.book).map(([k, l]) => ({ ids: l.map((p) => p.id), book: k })), (p) => { p.book = d.id; }, (n) => `${n}: ${{ ja: "in het boek", misschien: "misschien in het boek", nee: "niet in het boek" }[d.id]}`); draw(); },
   kies: (d) => kiesZet(d.id), kiesback: () => { if (K.i > 0) { K.i--; draw(); } }, kiesskip: () => { if (K.l[K.i]) { K.skip.add(K.l[K.i].id); K.i++; kiesLaden(); draw(); } },
+  // eerst om toestemming vragen (dat mag alleen meteen na een tik), dan pas de rest
+  async meldaan() { if ((await Notification.requestPermission()) !== "granted") { store.set("meldweg", 1); toast("Meldingen blijven uit."); } else { toast("Even geduld"); await meldZet(true); toast("Meldingen staan aan. Je krijgt zo een eerste bericht."); } if ($("#sheet").open) $("#sheet").close(); draw(); },
+  async meldaf() { await meldAf(); if ($("#sheet").open) $("#sheet").close(); draw(); toast("Meldingen staan uit op dit apparaat."); }, meldweg: () => { store.set("meldweg", 1); $("#sheet").close(); draw(); toast("Je vindt het nog bij Instellingen."); },
+  meldvraag: () => sheet({ title: "Meldingen", body: h`<div class="stack">${meldBlok()}<button class="t mut" data-a="meldweg">Laat deze tip niet meer zien</button></div>` }),
   app: () => (window.appvraag ? appVraag() : appVenster()), appja: () => appVraag(), appweg: () => { store.set("appweg", 1); $("#sheet").close(); draw(); toast("Je vindt de knop nog bij Instellingen."); },
   indelen: () => { W.gedaan = 0; location.hash = "indelen"; }, wiezet: ({ id }) => { W.sel.has(id) ? W.sel.delete(id) : W.sel.add(id); const b = $(`[data-a="wiezet"][data-id="${id}"]`); b.setAttribute("aria-pressed", W.sel.has(id)); $('[data-a="wieklaar"]').disabled = !W.sel.size; },
   wieklaar: () => wieDoor("namen"), wieniemand: () => wieDoor("niemand"), wieover: () => wieDoor(), wieterug: () => { if (W.i > 0) { W.i--; W.sel = null; W.over.delete(W.l[W.i].id); draw(); } }, wiegroot: () => { L = W.l; viewer(W.i); }, wieweer: () => go(),
@@ -931,7 +961,7 @@ const A = {
   }),
   async claim(d) { await api("pack_claim", { id: d.id }); go(); }, async packdel(d) { await api("pack_delete", { id: d.id }); go(); },
   async lock() { await api("loc_admin", { locked: !D.locked }); go(); }, async correct(d) { await api("loc_admin", { correct: d.id }); go(); },
-  async settings() { const g = await api("kies_gezicht_wie").catch(() => null); sheet({ title: S.me.name, body: h`<div class="stack"><h3>${adm() ? "Profielfoto's" : "Je profielfoto"}</h3>${adm() && h`<p class="mut">Iedereen kiest zijn eigen. Jij kunt ze allemaal kiezen, wijzigen en weghalen.</p>`}<div>${(adm() ? [S.me, ...S.members.filter((m) => m.id !== S.me.id)] : [S.me]).map((m) => h`<div class="item prof">${kop(m.id)}<span class="grow">${m.name}</span><button class="t" data-a="profiel" data-id="${m.id}">${prof[m.id]?.d ? "Wijzigen" : "Kiezen"}</button>${prof[m.id]?.d && h`<button class="t mut" data-a="profielweg" data-id="${m.id}">Weg</button>`}</div>`)}</div></div>${appKan() && h`<div class="stack"><h3>Rover als app</h3><button class="b o" data-a="app">Zet op je beginscherm</button></div>`}${adm() && h`<div class="stack"><h3>Clubgenoten uitnodigen</h3><p>Wie deze link opent, kiest zijn naam en een eigen pincode.</p><input id="inv" readonly value="${location.origin + location.pathname}#code=${encodeURIComponent(S.code).replace(/[!'()*.~_-]/g, (c) => "%" + c.charCodeAt().toString(16).toUpperCase())}" aria-label="Uitnodigingslink"><button class="b" id="copy">Kopieer link</button></div>
+  async settings() { const g = await api("kies_gezicht_wie").catch(() => null); sheet({ title: S.me.name, body: h`<div class="stack"><h3>${adm() ? "Profielfoto's" : "Je profielfoto"}</h3>${adm() && h`<p class="mut">Iedereen kiest zijn eigen. Jij kunt ze allemaal kiezen, wijzigen en weghalen.</p>`}<div>${(adm() ? [S.me, ...S.members.filter((m) => m.id !== S.me.id)] : [S.me]).map((m) => h`<div class="item prof">${kop(m.id)}<span class="grow">${m.name}</span><button class="t" data-a="profiel" data-id="${m.id}">${prof[m.id]?.d ? "Wijzigen" : "Kiezen"}</button>${prof[m.id]?.d && h`<button class="t mut" data-a="profielweg" data-id="${m.id}">Weg</button>`}</div>`)}</div></div><div class="stack"><h3>Meldingen</h3>${meldBlok()}</div>${appKan() && h`<div class="stack"><h3>Rover als app</h3><button class="b o" data-a="app">Zet op je beginscherm</button></div>`}${adm() && h`<div class="stack"><h3>Clubgenoten uitnodigen</h3><p>Wie deze link opent, kiest zijn naam en een eigen pincode.</p><input id="inv" readonly value="${location.origin + location.pathname}#code=${encodeURIComponent(S.code).replace(/[!'()*.~_-]/g, (c) => "%" + c.charCodeAt().toString(16).toUpperCase())}" aria-label="Uitnodigingslink"><button class="b" id="copy">Kopieer link</button></div>
     <form id="dates"><h3>Datums voor het aftellen</h3><label>Lustrumweekend<input type="date" id="d-w" value="${S.weekend}"></label><label>Vakantie<input type="date" id="d-h" value="${S.holiday}"></label><button class="b o">Opslaan</button></form>
     <div><h3>Leden</h3><p class="mut">De redactie kiest foto's voor het boek en mag alles opruimen.</p>${S.members.filter((m) => m.id !== S.me.id).map((m) => h`<div class="item"><span class="grow">${m.name}</span><select data-role="${m.id}" aria-label="Rol van ${m.name}" style="width:auto">${opts([["lid", "Lid"], ["redactie", "Redactie"], ["beheer", "Beheerder"]], m.role)}</select><button class="t" data-reset="${m.id}">Nieuwe pin</button></div>`)}</div>
     <div class="stack" style="gap:8px;justify-items:start"><h3>Google Drive</h3><p>${S.drive ? `Gekoppeld. Er staat ${mb(S.bytes)} aan originelen in je Drive.` : "Nog niet gekoppeld."}</p><button class="b o" data-a="drive">${S.drive ? "Opnieuw koppelen" : "Koppelen"}</button>${S.drive && h`<button class="b" data-a="importeer">Fotomap uit Drive toevoegen</button>`}</div>`}
@@ -1015,7 +1045,7 @@ const A = {
   async nextq() { G.i++; G.z = 0; G.res = null; if (G.i < G.qs.length) draw(); else await go(); scrollTo(0, 0); },
   async stopgame() { G = null; await go(); scrollTo(0, 0); },
   async quotehide({ id }) { if (await sure("Quote weghalen?", "Hij verdwijnt uit het spel.", "Weghalen")) { await api("spel_quote_hide", { id }); go(); } },
-  async logout() { G = null;  await api("logout").catch(() => {}); token = ""; store.set("token", ""); links = {}; store.set("links", {}); prof = {}; store.set("profiel", {}); bolbeeld = {}; store.set("bollen", {}); gifweg(); eerder.clear(); $("#sheet").close(); login(); },
+  async logout() { G = null; await meldAf(); await api("logout").catch(() => {}); token = ""; store.set("token", ""); links = {}; store.set("links", {}); prof = {}; store.set("profiel", {}); bolbeeld = {}; store.set("bollen", {}); gifweg(); eerder.clear(); $("#sheet").close(); login(); },
 };
 addEventListener("click", async (e) => {
   const b = e.target.closest("[data-a]"); if (!b || b.dataset.busy) return;
@@ -1040,8 +1070,8 @@ addEventListener("keydown", (e) => { if (!$("#viewer").open || $("#sheet").open 
 let tx = null; $("#viewer").addEventListener("touchstart", (e) => { tx = e.target.closest(".pic") && e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
 $("#viewer").addEventListener("touchend", (e) => { if (tx === null) return; const d = e.changedTouches[0].clientX - tx; tx = null; if (Math.abs(d) > 60) d > 0 ? A.vprev() : A.vnext(); });
 
-let sortNext = false; const route = () => { const [, v, id] = location.hash.match(/^#(\w*)-?(.*)$/) ?? [, "", ""]; doel = id; return screens[v] ? v : "vandaag"; };
+let sortNext = false; const route = () => { const [, v, id] = location.hash.match(/^#(\w*)-?(.*)$/) ?? [, "", ""]; doel = id; if (id === "paklijst" && sub[v] !== undefined) sub[v] = id; return screens[v] ? v : "vandaag"; };
 addEventListener("click", (e) => { if (view === "merch" && e.target.closest("a.n-merch")) regent(); });
 addEventListener("hashchange", () => { if (!token || location.hash.startsWith("#code=")) return token ? null : login(); if (view === "kies" && K.out.length) kiesOpslaan(); else if (vernieuw()) return; picked = sortNext ? new Set() : null; hot = null; sortNext = false; go(route()); });
-const start = () => go(route());
+const start = async () => { await go(route()); if (S) meldBij(); };
 token ? start() : login();

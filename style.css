@@ -293,3 +293,4 @@ a.b{display:inline-flex;align-items:center;justify-content:center;text-decoratio
 /* Niets mag breder zijn dan het scherm: lange woorden breken af en de pagina zelf knipt af */
 #app{overflow-x:clip}h1,h2,h3{overflow-wrap:anywhere;hyphens:auto}.lij b,.todo b,.guess b,.item span,.mut,p{overflow-wrap:break-word;min-width:0}
 [data-v=polls] .poll h2{font-size:clamp(28px,8.6vw,40px)}.rl.kort li>span{overflow-wrap:normal}@media(max-width:700px){.rl.kort li{gap:8px;padding-right:2px}.rl.kort li>b,.rl.kort:not(.sorteer) li:nth-child(-n+3)>b{width:28px;font-size:18px}.rl.kort li,.rl.kort:not(.sorteer) li:nth-child(-n+3){font-size:clamp(13px,3.9vw,16px)}[data-v=polls] .poll:has(.rl.kort){padding-inline:6px}}
+.tasdicht .klok{margin:0}.tasdicht .klok span b{font-size:clamp(44px,14vw,72px)}
