@@ -210,3 +210,5 @@ a.t{display:inline-flex;align-items:center}
 .rail.leeg{grid-template-columns:repeat(3,1fr);width:100%;margin:0}.rail.leeg>i::after{left:12%;right:12%}
 .rail:not(.leeg)>i~i,.rail:not(.leeg)>i:nth-child(odd){display:none}@media(min-width:800px){.rail:not(.leeg)>i:nth-child(n){display:block}}
 @media(min-width:800px){.rail>*{margin-inline:-11px;padding-inline:11px}}
+/* ideeën voor lijstjes */
+.lij{padding:14px 0 10px;border-bottom:1px solid var(--line)}.lij:last-child{border:0;padding-bottom:0}.lij b{font:900 27px/1.05 var(--big);letter-spacing:-.02em;color:var(--k);overflow-wrap:anywhere}.lij .row{flex-wrap:wrap}.lij .row.sp{flex-wrap:nowrap;align-items:flex-start}.lij p{overflow-wrap:anywhere;padding-top:4px}
