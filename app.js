@@ -110,18 +110,36 @@ function draw() {
   for (const [id, v] of typed) { const x = document.getElementById(id); if (x) x.value = v; }
   if (key || a?.id) (key ? $(key) : document.getElementById(a.id))?.focus({ preventScroll: true });
 }
-// Clubfoto's door de hele app. Elke dag en op elk scherm andere, en nooit twee keer dezelfde op één scherm.
-let pool = [], poolKey = "", at = 0, used = 0;
+// Clubfoto's door de hele app. Elk bezoek aan een scherm gaat verder waar het vorige ophield, dus steeds andere,
+// en nooit twee keer dezelfde op één scherm. Terwijl je kijkt wisselt er rustig telkens eentje (zie wissel).
+let pool = [], poolKey = "", at = Math.floor(Math.random() * 1e6), used = 0, extra = 0, plek = ""; const ruil = new Map();
 async function fill() {
   const k = `${S.total}/${S.today}/${kiesN}`; if (k === poolKey) return;
   const r = await api("kies_pool"); pool = r.photos.map(fresh).filter((p) => p.s); poolKey = k;
   const n = (p) => [...(p.id + S.today)].reduce((a, c) => (a * 31 + c.charCodeAt()) >>> 0, 7);
   pool.sort((a, b) => n(a) - n(b));
 }
-const deal = () => { S.pool = pool; used = 0; at = pool.length ? (Math.max(0, TABS.findIndex(([k]) => k === view)) * 17 + (["paklijst", "oud"].includes(sub[view]) ? 11 : 0)) % pool.length : 0; };
-const next = () => (used < pool.length ? pool[(at + used++) % pool.length] : null);
+const deal = () => { const k = [view, doel, sub[view]].join(); S.pool = pool; if (k !== plek) { at += used + extra; extra = 0; ruil.clear(); plek = k; } used = 0; };
+const next = () => { if (used >= pool.length) return null; const p = pool[(at + used++) % pool.length]; return ruil.get(p) ?? p; };
+const bij = (p) => `${p.caption || who(p.uploader)}${p.taken ? `, ${p.taken.slice(0, 4)}` : ""}`;
+let laatst = "";
+async function wissel() {
+  if (document.hidden || !S || !pool.length || $("dialog[open]") || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  const alle = $$('main [data-src="pool"]'), l = alle.filter((b) => { const q = b.getBoundingClientRect(); return q.width && q.bottom > 60 && q.top < innerHeight - 60 && q.right > 0 && q.left < innerWidth && !b.matches(":hover,:focus-visible,:active") && b.dataset.id !== laatst; });
+  const b = l[Math.floor(Math.random() * l.length)], er = new Set(alle.map((x) => x.dataset.id)); let n;
+  for (let i = 0; b && i < pool.length && !n; i++) { const p = pool[(at + used + extra++) % pool.length]; if (!er.has(p.id)) n = p; }
+  if (!n) return;
+  const groot = b.closest(".full"), oud = b.querySelector("img"), nw = new Image(); nw.src = groot ? n.g : n.s; nw.alt = n.caption || "Foto van " + who(n.uploader);
+  try { await nw.decode(); } catch { return; }
+  if (!b.isConnected || !oud?.isConnected) return;
+  const id = b.dataset.id, eerst = [...ruil].find(([, p]) => p.id === id)?.[0] ?? pool.find((p) => p.id === id); if (eerst) ruil.set(eerst, n);
+  if (b.closest(".strip")) { b.style.width = b.offsetWidth + "px"; b.style.boxSizing = "border-box"; for (const x of [oud, nw]) { x.style.width = "100%"; x.style.minWidth = "0"; x.style.maxWidth = "none"; } }
+  b.classList.add("wis"); nw.className = "erin"; b.append(nw); b.dataset.id = laatst = n.id; const f = groot?.querySelector("figcaption"); if (f) f.textContent = bij(n);
+  setTimeout(() => { if (oud.isConnected) oud.replaceWith(nw); nw.className = ""; b.classList.remove("wis"); }, 950);
+}
+setInterval(wissel, 3500);
 const shot = (p, cls, big) => h`<button class="${cls}" data-a="open" data-id="${p.id}" data-src="pool">${img(p, big)}</button>`;
-const full = () => { const p = next(); return p && h`<figure class="full">${shot(p, "", true)}<figcaption>${p.caption || who(p.uploader)}${p.taken && `, ${p.taken.slice(0, 4)}`}</figcaption></figure>`; };
+const full = () => { const p = next(); return p && h`<figure class="full">${shot(p, "", true)}<figcaption>${bij(p)}</figcaption></figure>`; };
 const thumb = () => { const p = next(); return p && h`<img class="thumb" src="${p.s}" alt="" loading="lazy">`; };
 const strip = (n = 8) => { const l = Array.from({ length: n }, next).filter(Boolean); return h`<div class="strip">${l.map((p) => shot(p, ""))}${l.length < n && h`<button class="plus" data-a="upload"><b>+</b>Jouw foto hier</button>`}</div>`; };
 // Een gezicht bij een naam: het liefst een foto waar iemand alleen op staat.
@@ -131,7 +149,8 @@ async function profielen() { const r = await api("kies_profiel_home", { heb: Obj
 const kop = (id, cls = "") => (prof[id]?.d ? h`<img class="face ${cls}" src="${prof[id].d}" alt="">` : h`<i class="face ${cls}" aria-hidden="true">${who(id)[0]}</i>`);
 const face = (id) => { if (prof[id]?.d) return kop(id); const l = pool.filter((p) => p.people.includes(id)).sort((a, b) => a.people.length - b.people.length); return l[0] && h`<img class="face" src="${l[0].s}" alt="">`; };
 const wall = (t, sub, extra) => h`<header class="wall"><div class="in stack"><div><div class="top"><span class="mut">${sub}</span>${extra?.btn}</div><h1><span>${t}</span></h1><i class="art"></i></div>${extra?.under}</div><div class="scene" aria-hidden="true"><i></i></div>${extra?.strip}</header>`;
-const framed = (p, id) => h`<div><button class="frame" data-a="open" data-id="${p.id}" data-src="${id}">${img(p, true)}</button><div class="plate"><b>${who(p.uploader)}</b><button class="like" data-a="like" data-id="${p.id}" ${pr(p.liked)}>${p.liked ? "♥" : "♡"} ${p.likes}</button></div></div>`;
+const opsom = (l) => l.map((x, i) => h`${i ? (i === l.length - 1 ? " en " : ", ") : ""}${x}`);
+const framed = (p, id) => h`<div><button class="frame" data-a="open" data-id="${p.id}" data-src="${id}">${img(p, true)}</button><div class="plate"><div>${p.people.length ? h`<b class="${p.people.length > 3 ? "veel" : ""}">${opsom(p.people.map((x) => h`<a href="#wie-${x}">${who(x)}</a>`))}</b>` : h`<button class="t" data-a="open" data-id="${p.id}" data-src="${id}">Wie staat erop?</button>`}<small>Geüpload door ${who(p.uploader)}</small></div><button class="like" data-a="like" data-id="${p.id}" ${pr(p.liked)}>${p.liked ? "♥" : "♡"} ${p.likes}</button></div></div>`;
 
 const screens = {
   vandaag() {
@@ -834,7 +853,7 @@ addEventListener("submit", async (e) => {
   if (e.target.id === "vform") { e.preventDefault(); const p = L[cur], c = $("#v-cap").value, d = $("#v-date").value; try { const same = d === (p.taken?.slice(0, 10) ?? ""), tk = same ? p.taken : d ? d + "T12:00:00" : null; await change({ caption: c, ...(same ? {} : { taken: tk }) }); p.caption = c; p.taken = tk; $("#vform").reset(); viewer(cur); toast("Opgeslagen."); } catch (x) { toast(x.message); } return; }
   if (!f) return; e.preventDefault(); try { await f(); e.target.reset(); toast("Opgeslagen."); go(); } catch (x) { toast(x.message); }
 });
-$("#viewer").addEventListener("close", () => { if (S && view === "fotos") go(); else if (S && view === "kies") draw(); });
+$("#viewer").addEventListener("close", () => { if (S && view === "fotos") go(); else if (S && ["kies", "vandaag"].includes(view)) draw(); });
 addEventListener("keydown", (e) => { if (!$("#viewer").open || $("#sheet").open || /INPUT|TEXTAREA/.test(e.target.tagName)) return; if (e.key === "ArrowLeft") A.vprev(); if (e.key === "ArrowRight") A.vnext(); });
 let tx = null; $("#viewer").addEventListener("touchstart", (e) => { tx = e.target.closest(".pic") && e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
 $("#viewer").addEventListener("touchend", (e) => { if (tx === null) return; const d = e.changedTouches[0].clientX - tx; tx = null; if (Math.abs(d) > 60) d > 0 ? A.vprev() : A.vnext(); });
