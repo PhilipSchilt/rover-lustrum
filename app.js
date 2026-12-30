@@ -207,16 +207,22 @@ async function appVraag() {
 }
 addEventListener("appkan", () => { const s = $("#sheet"); if (s.open && $(".appuitleg", s)) appVenster(); });
 addEventListener("appinstalled", () => { window.appvraag = null; store.set("appweg", 1); if (S && view === "vandaag" && !$("#sheet").open) draw(); });
-// Een app op je beginscherm blijft dagen openstaan. Bij terugkomen kijken we of er een nieuwe versie is; die komt erin bij de volgende stap in het menu, zodat je nooit iets kwijtraakt.
-const VERSIE = +new URL(import.meta.url).searchParams.get("v"); let nieuwer = 0, gekeken = Date.now();
-addEventListener("visibilitychange", async () => {
-  if (document.hidden || !VERSIE || Date.now() - gekeken < 3e5) return; gekeken = Date.now();
-  try { nieuwer = +((await (await fetch("./", { cache: "no-store" })).text()).match(/app\.js\?v=(\d+)/)?.[1] ?? 0); } catch { /* geen internet: volgende keer */ }
-});
-function vernieuw() {
-  if (!(nieuwer > VERSIE) || Q.items.some((x) => ["wacht", "bezig"].includes(x.st)) || sessionStorage.getItem("nieuw") === String(nieuwer)) return false;
-  sessionStorage.setItem("nieuw", nieuwer); location.reload(); return true;
+// Een open pagina merkt zelf dat er een nieuwe versie is. Bij openen en terugkomen laadt hij die meteen, anders bij de volgende stap in het menu. Nooit midden in een spel, upload of formulier.
+const VERSIE = +new URL(import.meta.url).searchParams.get("v"); let nieuwer = 0, gekeken = 0;
+const bezet = () => Q.items.some((x) => ["wacht", "bezig"].includes(x.st)) || (G && G.i < G.qs.length) || picked || sortNext || K.out.length || !!W.wait;
+const middenin = () => bezet() || !!document.querySelector("dialog[open], .a8") || ["kies", "indelen", "upload"].includes(view) || [...document.querySelectorAll("input:not([type=file]):not([type=hidden]), textarea")].some((i) => i === document.activeElement || (i.type === "checkbox" || i.type === "radio" ? i.checked !== i.defaultChecked : i.value !== i.defaultValue));
+async function kijkNieuw(meteen) {
+  if (document.hidden || !VERSIE || Date.now() - gekeken < 6e4) return; gekeken = Date.now();
+  try { nieuwer = +((await (await fetch("./", { cache: "no-store" })).text()).match(/app\.js\?v=(\d+)/)?.[1] ?? 0); } catch { return; /* geen internet: volgende keer */ }
+  if (meteen && !middenin()) vernieuw();
 }
+function vernieuw() {
+  if (!(nieuwer > VERSIE) || bezet() || sessionStorage.getItem("nieuw") === String(nieuwer)) return false;
+  sessionStorage.setItem("nieuw", nieuwer);
+  // ook de losse onderdelen vers ophalen, zodat oud en nieuw niet door elkaar lopen
+  Promise.race([Promise.allSettled([...document.querySelectorAll("link[rel=modulepreload]")].map((l) => fetch(l.href, { cache: "reload" }))), new Promise((k) => setTimeout(k, 4000))]).then(() => location.reload()); return true;
+}
+addEventListener("visibilitychange", () => kijkNieuw(true)); addEventListener("pageshow", (e) => e.persisted && kijkNieuw(true)); setTimeout(() => kijkNieuw(true), 1500); setInterval(() => kijkNieuw(false), 3e5);
 
 const screens = {
   vandaag() {
@@ -565,13 +571,18 @@ async function uitsnede(p, klaar, terug) {
 let G = null; // de ronde waar je in zit; blijft staan als je even naar een ander scherm gaat
 const GAMES = { bollen: ["Gok de clubgenoot", "Je ziet alleen zijn bolletjes. Wie is dit?"], zoom: ["Ingezoomd", "Je ziet een stukje. Wie is dit?"], jaar: ["Raad het jaar", "Eén foto. Welk jaar was dit?"], eerder: ["Wat was eerder?", "Twee foto's. Tik op de oudste."], quote: ["Wie zei dit?", "Eén uitspraak, vier verdachten."], lijst: ["Wat was dit lijstje?", "Je ziet de volgorde. Waar ging het over?"] };
 // Bij Ingezoomd: hoeveel gezichten hoog het stukje is, na elke keer uitzoomen. Daarna de hele foto.
-const ZOOM = [0.42, 0.8, 1.6, 4];
+const ZOOM = [0.42, 0.8, 1.6, 4], NAAR = [1, 0.85, 0.4, 0];
+// Het eerste stukje ligt aan de rand van het gezicht (haar, oor, kin, kleding). Bij uitzoomen schuift het gezicht in beeld.
+function beginplek(q, w, h, breed, z) {
+  const [x, y, fh] = q.punt; if (!q.mid) return [x, y, fh]; const v = ZOOM[0] * fh / 2, u = Math.min(v * breed, 0.36 * fh);
+  const [rx, ry] = q.rand.find(([a, b]) => a > u && a < w - u && b > v && b < h - v) ?? [x, y], [mx, my] = q.mid; return [mx + (rx - mx) * NAAR[z], my + (ry - my) * NAAR[z], fh];
+}
 async function lens() {
   const im = $(".lens img"), q = G.qs[G.i], z = G.z; if (!im) return;
   if (G.res) { im.style.transform = "none"; im.style.opacity = 1; return; }
   try { await im.decode(); } catch { return; }
   if (!im.isConnected || G?.res) return;
-  const L = im.parentNode, w = im.naturalWidth, H = im.naturalHeight, s0 = Math.min(L.clientWidth / w, L.clientHeight / H), [px, py, fh] = q.punt;
+  const L = im.parentNode, w = im.naturalWidth, H = im.naturalHeight, s0 = Math.min(L.clientWidth / w, L.clientHeight / H), [px, py, fh] = beginplek(q, w, H, L.clientWidth / L.clientHeight, z);
   const k = Math.max(1, L.clientHeight / (ZOOM[z] * fh * s0)), ox = (L.clientWidth - w * s0) / 2, oy = (L.clientHeight - H * s0) / 2;
   // het stukje in het midden, maar nooit voorbij de rand van de foto
   const klem = (t, o, m, len) => (m * s0 * k <= len ? (len - m * s0 * k) / 2 - o * k : Math.min(-o * k, Math.max(len - (o + m * s0) * k, t)));
