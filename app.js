@@ -1,5 +1,5 @@
 import { mimeOf, exifDate, localStamp, sha256, previews, put } from "./photo.js"; import { vingerVan } from "./vinger.js";
-import { kopieer } from "./kluis.js";
+import { kopieer } from "./kluis.js"; import { gifje } from "./gif.js";
 import { readDrop, readInput, readHandle, isPhoto, keyOf, Rij } from "./bestanden.js";
 import { importScript, importManifest } from "./importeer.js";
 import { regen, stop as droog } from "./stickers.js";
@@ -84,7 +84,18 @@ const TABS = [["vandaag", "Vandaag"], ["fotos", "Foto's"], ["polls", "Lijstjes"]
 const tas = (v) => (sub[v] === "paklijst" ? api("pack", { list: v }) : api(v === "weekend" ? "guesses" : "kies_vak_alles"));
 // #wie-<id> is het profiel van een clubgenoot, #bol-<id> een bolletje, #club iedereen bij elkaar
 let doel = "", vorig = "", bolbeeld = store.get("bollen", {});
-async function bollen() { const { bollen: l } = await api("kies_bol_home", { heb: Object.fromEntries(Object.entries(bolbeeld).map(([k, x]) => [k, x.v])) }); bolbeeld = Object.fromEntries(l.filter((b) => b.v).map((b) => [b.id, b.d ? { v: b.v, d: b.d } : bolbeeld[b.id]])); store.set("bollen", bolbeeld); return l.map((b) => ({ ...b, d: bolbeeld[b.id]?.d })); }
+async function bollen() { const { bollen: l } = await api("kies_bol_home", { heb: Object.fromEntries(Object.entries(bolbeeld).map(([k, x]) => [k, x.v])) }); bolbeeld = Object.fromEntries(l.filter((b) => b.v).map((b) => [b.id, b.d ? { v: b.v, d: b.d } : bolbeeld[b.id]])); store.set("bollen", bolbeeld); l.forEach((b) => b.g && gifbij(b)); return l.map((b) => ({ ...b, d: bolbeeld[b.id]?.d })); }
+// Gifjes halen we apart op en bewaren we op het apparaat; tot ze er zijn staat er een stil plaatje
+const gifs = new Map(), GK = "rover-gif";
+async function gifbij(b) {
+  const k = b.id + b.g; if (gifs.has(k)) return; gifs.set(k, "");
+  try {
+    const kast = await globalThis.caches?.open(GK).catch(() => null), u = `/gifje/${b.id}/${b.g}`; let r = await kast?.match(u);
+    if (!r) { const { d } = await api("kies_bol_gif", { id: b.id }); if (!d) return; r = new Response(Uint8Array.from(atob(d.slice(22)), (c) => c.charCodeAt()), { headers: { "Content-Type": "image/gif" } }); await kast?.put(u, r.clone()).catch(() => {}); }
+    if (!token) return; gifs.set(k, URL.createObjectURL(await r.blob())); $$(`img[data-g="${k}"]`).forEach((i) => { i.src = gifs.get(k); });
+  } catch { gifs.delete(k); }
+}
+const gifweg = () => { gifs.forEach((u) => u && URL.revokeObjectURL(u)); gifs.clear(); globalThis.caches?.delete(GK).catch(() => {}); };
 const loaders = {
   club: async () => ({ bollen: await bollen() }), bol: async () => ({ bollen: await bollen() }),
   overzicht: () => api("kies_overzicht").catch((e) => ({ nee: e.message, leden: [] })),
@@ -350,7 +361,7 @@ addEventListener("visibilitychange", () => { if (document.hidden) kiesOpslaan();
 const koppen = (l = S.members) => h`<div class="koppen">${l.map((m) => h`<a href="#wie-${m.id}">${kop(m.id)}<span>${m.name}</span></a>`)}</div>`;
 const bnaam = (b) => (b.plaats ? `${b.plaats}, ${b.naam}` : b.naam);
 const jaar = (b) => b.naam.match(/20(\d\d)/)?.[1] ?? b.naam.match(/\d+$/)?.[0] ?? b.naam[0];
-const bolrond = (b, cls = "") => (b.d ? h`<img class="bol ${cls}" src="${b.d}" alt="">` : h`<i class="bol ${cls}" aria-hidden="true" style="background:${b.kleur2 ? `linear-gradient(135deg,${b.kleur1} 50%,${b.kleur2} 50%)` : b.kleur1}">${b.soort === "reis" && h`<b>${jaar(b)}</b>`}</i>`);
+const bolrond = (b, cls = "") => (b.d ? h`<img class="bol ${cls}" src="${(b.g && gifs.get(b.id + b.g)) || b.d}" ${b.g && h`data-g="${b.id + b.g}"`} alt="">` : h`<i class="bol ${cls}" aria-hidden="true" style="background:${b.kleur2 ? `linear-gradient(135deg,${b.kleur1} 50%,${b.kleur2} 50%)` : b.kleur1}">${b.soort === "reis" && h`<b>${jaar(b)}</b>`}</i>`);
 const bolrij = (b, onder) => h`<a class="bolrij" href="#bol-${b.id}">${bolrond(b)}<span><b>${b.plaats || b.naam}</b>${(b.plaats || onder) && h`<small>${[b.plaats && b.naam, onder].filter(Boolean).join(", ")}</small>`}</span></a>`;
 const soorten = (l, onder) => h`${[["reis", "Meegeweest"], ["bol", "Bolletjes"]].map(([k, t]) => { const x = l.filter((b) => b.soort === k); return x.length > 0 && h`<section class="stack"><h2>${t}</h2><div class="bollijst">${x.map((b) => bolrij(b, onder(b)))}</div></section>`; })}`;
 screens.overzicht = () => {
@@ -406,19 +417,24 @@ function bolblad(c) {
   const s = sheet({ title: c.id ? "Bolletje bewerken" : "Nieuw bolletje", body: h`<form id="bf"><div class="bolvoor" id="bf-v"></div>
     <label>Naam<input id="bf-n" maxlength="80" required value="${c.naam}" placeholder="Barcommissie 2024"></label><label>Uitleg (mag leeg)<input id="bf-u" maxlength="300" value="${c.uitleg}"></label>
     <label ${raw(red() ? "" : "hidden")}>Wat is het?<select id="bf-s">${opts([["bol", "Bolletje, voor iets dat je hebt gedaan"], ["reis", "Reis of weekend waar je mee was"]], c.soort)}</select></label>
-    <fieldset><legend>Plaatje</legend><div class="chips wrap">${[["een", "1 kleur"], ["twee", "2 kleuren"], ["foto", "Foto"]].map(([k, t]) => h`<button type="button" class="chip" data-pl="${k}">${t}</button>`)}</div><div class="row" id="bf-k"></div></fieldset>
+    <fieldset><legend>Plaatje</legend><div class="chips wrap">${[["een", "1 kleur"], ["twee", "2 kleuren"], ["foto", "Foto"], ["gif", "Gif"]].map(([k, t]) => h`<button type="button" class="chip" data-pl="${k}">${t}</button>`)}</div><div class="row" id="bf-k"></div></fieldset>
     <fieldset><legend>Wie hebben het?</legend>${S.members.map((m) => { const x = c.leden.find((y) => y.id === m.id); return h`<div class="item wiel"><label><input type="checkbox" data-lid="${m.id}" ${x && raw("checked")}>${m.name}</label><input data-fu="${m.id}" maxlength="80" value="${x?.functie}" placeholder="Functie (mag leeg)" aria-label="Functie van ${m.name}" ${raw(x ? "" : "hidden")}></div>`; })}</fieldset>
     <button class="b">Opslaan</button></form>` }), f = $("#bf", s);
   const lees = () => { c.naam = $("#bf-n", s).value; c.uitleg = $("#bf-u", s).value; c.soort = $("#bf-s", s).value; c.leden = $$("[data-lid]", s).filter((x) => x.checked).map((x) => ({ id: x.dataset.lid, functie: $(`[data-fu="${x.dataset.lid}"]`, s).value })); };
   const teken = () => {
-    $("#bf-v", s).innerHTML = bolrond({ ...c, naam: c.naam || "?", d: c.pl === "foto" ? c.beeld : "", kleur2: c.pl === "twee" ? c.kleur2 : "" }).raw; $$("[data-pl]", s).forEach((b) => b.setAttribute("aria-pressed", b.dataset.pl === c.pl));
-    const wil = c.pl; if ($("#bf-k", s).dataset.pl !== wil) { $("#bf-k", s).dataset.pl = wil; $("#bf-k", s).innerHTML = h`${wil === "foto" ? h`<button type="button" class="b o" id="bf-f">${c.beeld ? "Andere foto" : "Kies een foto"}</button>` : h`<label>Kleur<input type="color" data-kl="kleur1" value="${c.kleur1}"></label>${wil === "twee" && h`<label>Tweede kleur<input type="color" data-kl="kleur2" value="${c.kleur2 || "#ffe35a"}"></label>`}`}`.raw; }
+    $("#bf-v", s).innerHTML = bolrond({ ...c, naam: c.naam || "?", d: c.pl === "foto" ? c.beeld : c.pl === "gif" ? c.gif || (c.g && gifs.get(c.id + c.g)) || c.stil : "", g: "", kleur2: c.pl === "twee" ? c.kleur2 : "" }).raw; $$("[data-pl]", s).forEach((b) => b.setAttribute("aria-pressed", b.dataset.pl === c.pl));
+    const wil = c.pl; if ($("#bf-k", s).dataset.pl !== wil) { $("#bf-k", s).dataset.pl = wil; $("#bf-k", s).innerHTML = h`${wil === "foto" ? h`<button type="button" class="b o" id="bf-f">${c.beeld ? "Andere foto" : "Kies een foto"}</button>` : wil === "gif" ? h`<label>Kies een gif of kort filmpje<input type="file" id="bf-g" accept="image/gif,video/*"></label>` : h`<label>Kleur<input type="color" data-kl="kleur1" value="${c.kleur1}"></label>${wil === "twee" && h`<label>Tweede kleur<input type="color" data-kl="kleur2" value="${c.kleur2 || "#ffe35a"}"></label>`}`}`.raw; }
   };
   f.onclick = (e) => { const b = e.target.closest("[data-pl]"); if (b) { c.pl = b.dataset.pl; if (c.pl === "twee") c.kleur2 ||= "#ffe35a"; teken(); } if (e.target.closest("#bf-f")) { lees(); kiesfoto({ title: "Kies een foto", klaar: (photo, beeld) => { c.photo = photo; c.beeld = beeld; c.nieuw = true; bolblad(c); } }); } };
+  f.onchange = async (e) => {
+    const x = e.target, i = x.files?.[0]; if (x.id !== "bf-g" || !i) return; const k = f.querySelector("button.b:not([type])"); k.disabled = true; k.textContent = "Gifje klaarmaken";
+    try { const g = await gifje(i); c.gif = g.gif; c.stil = g.beeld; teken(); } catch (y) { x.value = ""; toast(y.message || "Dit gifje lukt niet. Probeer een ander."); }
+    k.disabled = false; k.textContent = "Opslaan";
+  };
   f.oninput = (e) => { const x = e.target; if (x.dataset.kl) c[x.dataset.kl] = x.value; if (x.dataset.lid) { const i = $(`[data-fu="${x.dataset.lid}"]`, s); i.hidden = !x.checked; } if (x.id === "bf-n") c.naam = x.value; if (x.id === "bf-s") c.soort = x.value; teken(); };
   f.onsubmit = async (e) => {
-    e.preventDefault(); lees(); if (c.pl === "foto" && !c.beeld) return toast("Kies eerst een foto, of neem een kleur."); const k = f.querySelector("button.b:not([type])"); k.disabled = true;
-    try { const r = await api("kies_bol_zet", { id: c.id, naam: c.naam, uitleg: c.uitleg, soort: c.soort, kleur1: c.kleur1, kleur2: c.pl === "twee" ? c.kleur2 : "", leden: c.leden, ...(c.pl !== "foto" ? { beeld: "" } : c.nieuw ? { beeld: c.beeld, photo: c.photo } : {}) }); s.close(); toast("Opgeslagen."); if ((view === "bol" && doel === r.id) || (c.terug && view === "wie")) go(); else location.hash = "bol-" + r.id; } catch (x) { toast(x.message); k.disabled = false; }
+    e.preventDefault(); lees(); if (c.pl === "foto" && !c.beeld) return toast("Kies eerst een foto, of neem een kleur."); if (c.pl === "gif" && !c.stil) return toast("Kies eerst een gif, of neem een kleur."); const k = f.querySelector("button.b:not([type])"); k.disabled = true;
+    try { const r = await api("kies_bol_zet", { id: c.id, naam: c.naam, uitleg: c.uitleg, soort: c.soort, kleur1: c.kleur1, kleur2: c.pl === "twee" ? c.kleur2 : "", leden: c.leden, ...(c.pl === "gif" ? (c.gif ? { beeld: c.stil, gif: c.gif } : {}) : c.pl !== "foto" ? { beeld: "" } : c.nieuw ? { beeld: c.beeld, photo: c.photo } : {}) }); s.close(); toast("Opgeslagen."); if ((view === "bol" && doel === r.id) || (c.terug && view === "wie")) go(); else location.hash = "bol-" + r.id; } catch (x) { toast(x.message); k.disabled = false; }
   };
   teken();
 }
@@ -827,9 +843,9 @@ const A = {
   }); },
   async profielweg({ id }) { await api("kies_profiel_weg", { wie: id }); await profielen(); draw(); A.settings(); toast("Profielfoto weggehaald."); },
   profiel({ id }) {
-    kiesfoto({ title: id === S.me.id ? "Kies je profielfoto" : `Profielfoto van ${who(id)}`, wie: id, klaar: async (photo, beeld) => { const uit = view !== "wie" || D.id !== id; await api("kies_profiel_zet", { wie: id, photo, beeld }); await profielen(); $("#sheet").close(); draw(); toast("Profielfoto opgeslagen."); if (uit) A.settings(); } });
+    kiesfoto({ title: id === S.me.id ? "Kies je profielfoto" : `Profielfoto van ${who(id)}`, wie: id, klaar: async (photo, beeld) => { const uit = view === "club" ? id !== S.me.id : view !== "wie" || D.id !== id; await api("kies_profiel_zet", { wie: id, photo, beeld }); await profielen(); $("#sheet").close(); draw(); toast("Profielfoto opgeslagen."); if (uit) A.settings(); } });
   },
-  bolmaak({ id }) { const b = D.bollen.find((x) => x.id === id); bolblad(b ? { ...b, leden: b.leden.map((x) => ({ ...x })), beeld: b.d, pl: b.d ? "foto" : b.kleur2 ? "twee" : "een" } : { naam: "", uitleg: "", soort: "bol", kleur1: "#5b2a86", kleur2: "", leden: [], pl: "een" }); },
+  bolmaak({ id }) { const b = D.bollen.find((x) => x.id === id); bolblad(b ? { ...b, leden: b.leden.map((x) => ({ ...x })), beeld: b.g ? "" : b.d, stil: b.g ? b.d : "", pl: b.g ? "gif" : b.d ? "foto" : b.kleur2 ? "twee" : "een" } : { naam: "", uitleg: "", soort: "bol", kleur1: "#5b2a86", kleur2: "", leden: [], pl: "een" }); },
   // Vanaf een profiel: iemand een bestaand bolletje geven, of er een nieuw maken waar die persoon al bij staat
   bolgeef({ id }) {
     const l = D.bollen.filter((b) => !b.leden.some((x) => x.id === id)), groep = (k, t) => { const x = l.filter((b) => b.soort === k); return x.length > 0 && h`<h3>${t}</h3><div class="kiesbol">${x.map((b) => h`<button data-geef="${b.id}">${bolrond(b)}<span>${bnaam(b)}</span></button>`)}</div>`; };
@@ -893,7 +909,7 @@ const A = {
   async nextq() { G.i++; G.z = 0; G.res = null; if (G.i < G.qs.length) draw(); else await go(); scrollTo(0, 0); },
   async stopgame() { G = null; await go(); scrollTo(0, 0); },
   async quotehide({ id }) { if (await sure("Quote weghalen?", "Hij verdwijnt uit het spel.", "Weghalen")) { await api("spel_quote_hide", { id }); go(); } },
-  async logout() { G = null;  await api("logout").catch(() => {}); token = ""; store.set("token", ""); links = {}; store.set("links", {}); prof = {}; store.set("profiel", {}); bolbeeld = {}; store.set("bollen", {}); $("#sheet").close(); login(); },
+  async logout() { G = null;  await api("logout").catch(() => {}); token = ""; store.set("token", ""); links = {}; store.set("links", {}); prof = {}; store.set("profiel", {}); bolbeeld = {}; store.set("bollen", {}); gifweg(); $("#sheet").close(); login(); },
 };
 addEventListener("click", async (e) => {
   const b = e.target.closest("[data-a]"); if (!b || b.dataset.busy) return;
