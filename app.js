@@ -27,7 +27,7 @@ async function api(action, p = {}) {
   let r;
   try { r = await (await fetch(window.LUSTRUM_API, { method: "POST", headers: { "Content-Type": "application/json", "X-Lustrum-Token": token }, body: JSON.stringify({ action, p }) })).json(); }
   catch { throw Object.assign(new Error("Geen verbinding. Probeer het zo nog eens."), { net: true }); }
-  if (r.auth === false) { token = ""; store.set("token", ""); $("#viewer").close(); $("#sheet").close(); login(); }
+  if (r.auth === false) { token = ""; store.set("token", ""); eerder.clear(); $("#viewer").close(); $("#sheet").close(); login(); }
   if (r.error) throw new Error(r.error.replace("Deze poll", "Dit lijstje"));
   // a.map is de naam van de map in Drive; op het scherm staat de plaats voorop, met wat het was en het jaar erbij
   if (action === "home") for (const a of r.albums) { a.map = a.name; a.soort = mapnaam(a.name); a.name = a.plaats ? `${a.plaats}, ${a.soort[0].toLowerCase()}${a.soort.slice(1)}` : a.soort; }
@@ -102,7 +102,7 @@ const loaders = {
   dubbel: async () => { const r = await api("kies_dubbel_home"); r.photos.forEach(fresh); r.paren = r.paren.map((x) => ({ photos: x.map((id) => r.photos.find((p) => p.id === id)) })); return r; },
   wie: async () => { const id = doel || S?.me.id || (await api("home")).me.id, [b, f] = await Promise.all([bollen(), api("photos", { person: id, sort: "taken", limit: 12 })]); return { id, bollen: b, fotos: f.photos.map(fresh), n: f.total }; },
   vandaag: async () => { const [kies, vak, dub] = await Promise.all([["kies_home"], ["kies_vak_alles"], ["kies_dubbel_home", { tel: true }]].map((a) => api(...a).catch(() => null))); return { kies, vak, dub: dub?.n ?? 0 }; }, kies: async () => { const r = await api("kies_home"); await kiesLaden(true); return r; }, fotos: async () => { await loadPhotos(); return {}; }, polls: async () => { const [a, b, c, e] = await Promise.all(["polls", "kies_lijst_home", "kies_rang_home", "kies_oud_home"].map((x) => api(x))); return { ...a, ...b, ...c, ...e }; }, merch: async () => {
-    const [r, home, w] = await Promise.all([api("merch"), api("home"), api("kies_merch_data")]), al = home.albums.find((a) => a.name.toLowerCase() === "merch");
+    const [r, home, w] = await Promise.all([api("merch"), S?.albums.some((a) => a.name.toLowerCase() === "merch") ? S : api("home"), api("kies_merch_data")]), al = home.albums.find((a) => a.name.toLowerCase() === "merch");
     const o = al ? await api("photos", { album: al.id, sort: "taken", limit: 200 }) : { total: 0, photos: [] };
     r.merch.forEach((m) => fresh(m.photo)); const van = (p) => p.wanneer || p.taken?.slice(0, 10) || ""; o.photos.forEach((p) => { fresh(p); p.wanneer = w.data[p.id] ?? ""; }); o.photos.sort((a, b) => van(b).localeCompare(van(a)));
     return { ...r, oud: o.photos, oudN: o.total, oudId: al?.id };
@@ -113,9 +113,20 @@ const loaders = {
 };
 let run = 0;
 const regent = () => regen(async () => (await api("kies_stickers")).sleutel, () => view === "merch");
+// Een scherm dat je al eens zag staat er meteen; intussen halen we het nieuwste op en tekenen we alleen opnieuw als er iets veranderd is.
+let thuis = ""; const eerder = new Map(), nietEerder = ["kies", "upload", "overzicht"];
 async function go(v = view) {
-  const n = ++run, ander = v + doel !== vorig, moved = v !== view; view = v; vorig = v + doel; if (moved) v === "merch" ? regent() : droog();
-  try { const [s, d] = await Promise.all([api("home"), loaders[v]()]); if (n !== run) return; S = s; await Promise.all([fill(), profielen()].map((x) => x.catch(() => {}))); if (n !== run) return; [...S.day, ...S.winners].forEach(fresh); D = d; keep(); draw(); if (ander) { scrollTo(0, 0); if (v === "club" && doel) $("#rest")?.scrollIntoView(); } }
+  const n = ++run, plaats = v + doel, ander = plaats !== vorig, moved = v !== view; view = v; vorig = plaats; if (moved) v === "merch" ? regent() : droog();
+  const boven = () => { if (ander) { scrollTo(0, 0); if (v === "club" && doel) $("#rest")?.scrollIntoView(); } };
+  const was = ander && S && !nietEerder.includes(v) && (v !== "fotos" || P.photos.length) ? eerder.get(plaats) : null;
+  if (was) { D = was.d; draw(); boven(); } else if (moved && S) $$("nav.bar a").forEach((a) => a.classList.contains("n-" + v) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  try {
+    const [s, d] = await Promise.all([api("home"), loaders[v](), profielen().catch(() => {})]); if (n !== run) return;
+    [...s.day, ...s.winners].forEach(fresh); keep();
+    const sj = JSON.stringify(s), j = JSON.stringify([d, v === "fotos" && P, profv]), zelfde = was?.j === j && sj === thuis; eerder.set(plaats, { d: zelfde ? D : d, j });
+    if (!zelfde) { S = s; thuis = sj; D = d; } // is er niets veranderd, dan blijft staan wat er staat
+    const vul = fill().catch(() => {}); if (!pool.length) await vul; if (n !== run || zelfde) return; draw(); if (!was) boven();
+  }
   catch (e) { if (!token) return; if (S) toast(e.message); else $("#app").innerHTML = h`<div class="wait"><p>${e.message}</p><button class="b" data-a="reload">Opnieuw</button></div>`.raw; }
 }
 function draw() {
@@ -162,7 +173,8 @@ const strip = (n = 8) => { const l = Array.from({ length: n }, next).filter(Bool
 // Een gezicht bij een naam: het liefst een foto waar iemand alleen op staat.
 // Heeft iemand een profielfoto gekozen, dan gaat die voor.
 let prof = store.get("profiel", {});
-async function profielen() { const r = await api("kies_profiel_home", { heb: Object.fromEntries(Object.entries(prof).map(([k, x]) => [k, x.v])) }); prof = Object.fromEntries(Object.entries(r.profiel).map(([k, x]) => [k, x.d ? x : prof[k]])); store.set("profiel", prof); }
+let profv = "";
+async function profielen() { const r = await api("kies_profiel_home", { heb: Object.fromEntries(Object.entries(prof).map(([k, x]) => [k, x.v])) }); prof = Object.fromEntries(Object.entries(r.profiel).map(([k, x]) => [k, x.d ? x : prof[k]])); const v = Object.values(prof).map((x) => x?.v).join(); if (v !== profv) store.set("profiel", prof); profv = v; }
 const kop = (id, cls = "") => (prof[id]?.d ? h`<img class="face ${cls}" src="${prof[id].d}" alt="">` : h`<i class="face ${cls}" aria-hidden="true">${who(id)[0]}</i>`);
 const face = (id) => { if (prof[id]?.d) return kop(id); const l = pool.filter((p) => p.people.includes(id)).sort((a, b) => a.people.length - b.people.length); return l[0] && h`<img class="face" src="${l[0].s}" alt="">`; };
 const wall = (t, sub, extra) => h`<header class="wall"><div class="in stack"><div><div class="top"><span class="mut">${sub}</span>${extra?.btn}</div><h1><span>${t}</span></h1><i class="art"></i></div>${extra?.under}</div><div class="scene" aria-hidden="true"><i></i></div>${extra?.strip}</header>`;
@@ -177,7 +189,7 @@ const screens = {
       btn: h`<a class="t ik" href="#wie-${S.me.id}">${kop(S.me.id)}${S.me.name}</a>`,
       under: order.length ? h`<div class="hang">${order.map((p) => framed(p, "day"))}</div>`
         : h`<div class="none"><b>Nog even<br>geduld.</b><span>Elke dag komt hier vanzelf een nieuwe.</span></div>`,
-    })}<div class="in">${uploads()}<section class="todos">
+    })}<div class="in"><section class="todos">
       ${adm() && !S.drive && h`<button class="todo" data-a="drive"><span><b>Koppel je Google Drive</b><span class="mut">Tot die tijd kan niemand foto's uploaden</span></span></button>`}
       <button class="todo" data-a="upload">${tops.shift()}<span><b>Gooi je foto's erin</b><span class="mut">Voor het boek, uit je fotorol en niet uit WhatsApp</span></span></button>
       ${S.unsorted > 0 && h`<button class="todo" data-a="sort">${tops.shift()}<span><b>${plural(S.unsorted, "foto", "foto's")} zonder album</b><span class="mut">Even helpen sorteren?</span></span></button>`}
@@ -199,7 +211,7 @@ const screens = {
     const on = (k) => raw(F[k] && k !== "sort" ? 'class="on"' : "");
     return h`${wall("Foto's", `${S.total} stuks, ${S.unsorted} zonder album`, { btn: h`<span class="row">${red() && h`<a class="t" href="#kies">Kiezen</a>`}<button class="b" data-a="upload">Uploaden</button></span>`,
       under: h`<div class="chips albums">${[["", "Alles", S.total], ["geen", "Zonder album", S.unsorted], ...S.albums.map((a) => [a.id, a.name, a.n])].map(([k, t, c]) => h`<button class="chip" data-a="album" data-id="${k || "alles"}" ${pr(F.album === k)}>${t}<sup>${c}</sup></button>`)}</div>` })}
-    <div class="in">${uploads()}<section class="stack" style="padding-top:14px">
+    <div class="in"><section class="stack" style="padding-top:14px">
       <div class="filters"><select id="f-person" aria-label="Wie staat erop" ${on("person")}>${opts([["", "Wie staat erop"], ...S.members.map((m) => [m.id, "Met " + m.name])], F.person)}</select>
         <select id="f-year" aria-label="Jaar" ${on("year")}>${opts([["", "Jaar"], ...S.years.map((y) => [y, y])], F.year)}</select>
         <select id="f-uploader" aria-label="Geüpload door" ${on("uploader")}>${opts([["", "Van wie"], ...S.members.map((m) => [m.id, "Van " + m.name])], F.uploader)}</select>
@@ -226,7 +238,7 @@ const screens = {
     const st = { idee: "Idee", shortlist: "Op de shortlist", maken: "Gaan we maken", nee: "Wordt het niet" };
     sub.merch ||= !D.merch.length && D.oudN ? "oud" : "ideeen"; // zonder ideeën eerst laten zien wat er al is
     const oud = sub.merch === "oud", seg = h`<div class="seg">${[["ideeen", "Ideeën"], ["oud", "Oude merch"]].map(([k, t]) => h`<button data-a="tab" data-w="merch" data-id="${k}" ${pr(sub.merch === k)}>${t}</button>`)}</div><button class="b groot" data-a="newmerch"><i aria-hidden="true">+</i>Stuur je merch-idee in</button>`;
-    if (oud) { S.oud = D.oud; return h`${wall("Merch", D.oudN ? `${plural(D.oudN, "foto", "foto's")} van wat we al hadden` : "Alles wat we al hadden", { btn: h`<button class="b" data-a="merchfoto">Foto's erbij</button>`, under: seg })}<div class="in">${uploads()}
+    if (oud) { S.oud = D.oud; return h`${wall("Merch", D.oudN ? `${plural(D.oudN, "foto", "foto's")} van wat we al hadden` : "Alles wat we al hadden", { btn: h`<button class="b" data-a="merchfoto">Foto's erbij</button>`, under: seg })}<div class="in">
       ${D.oud.length ? h`<div class="rail">${D.oud.map((p) => h`<div><button class="kijk" data-a="open" data-id="${p.id}" data-src="oud">${img(p, true)}${p.caption && h`<span>${p.caption}</span>`}</button><p class="van">${merchdt(p) || "Datum onbekend"}${(red() || p.uploader === S.me.id) && h` <button class="t" data-a="merchdatum" data-id="${p.id}">Aanpassen</button>`}</p></div>`)}${Array.from({ length: (4 - (D.oud.length % 4)) % 4 }, () => raw('<i aria-hidden="true"></i>'))}</div>${D.oudN > D.oud.length && h`<button class="b o" data-a="merchalles">Alle ${D.oudN} bekijken</button>`}`
         : h`<section class="stack"><div class="rail leeg" aria-hidden="true"><i></i><i></i><i></i></div><h2>De kast is nog leeg</h2><p>Oude truien, petten, glazen: leg ze even op de grond, maak een foto en zet hem erbij.</p><button class="b" data-a="merchfoto">Zet er foto's in</button></section>`}</div>`; }
     return h`${wall("Merch", "Stem op wat je echt zou dragen", { under: seg, strip: strip() })}<div class="in"><div class="rack">${D.merch.map((m, i) => h`${i > 0 && full()}<article class="idea">${m.photo?.g ? h`<img src="${m.photo.g}" alt="${m.title}" loading="lazy">` : h`<div class="blank" aria-hidden="true">${m.title}</div>`}
@@ -555,17 +567,23 @@ const sure = (title, text, label) => new Promise((ok) => { const s = sheet({ tit
 const selbar = () => (wide() ? sorteer() : h`<div class="selbar"><div class="chips"><b>${picked.size} gekozen</b><button class="chip" data-a="pickall">Alles in beeld</button>${picked.size > 0 && h`<button class="chip" data-a="bulk" data-id="album">Album</button><button class="chip" data-a="bulk" data-id="people">Personen</button>${red() && h`<button class="chip" data-a="bulk" data-id="book">Boek</button>`}<button class="chip" data-a="bulkdel">Verwijderen</button>`}</div></div>`);
 
 /* ---------- uploaden ---------- */
-function uploads() { return h`<div id="up">${upbox()}</div>`; }
+// De balk staat boven elke pagina, van het kiezen van de foto's tot je hem zelf wegklikt.
 function upbox() {
+  if (Q.kiest) return h`<div class="up"><div class="row sp"><b>Even wachten op je telefoon</b><button class="t" data-a="upstop">Sluiten</button></div><progress></progress><p>Na het kiezen zet je telefoon de foto's klaar. Bij veel foto's kan dat even duren. Hier zie je straks hoe ver we zijn.</p></div>`;
   if (!Q.items.length) return "";
-  const c = (s) => Q.items.filter((x) => x.st === s).length, tot = Q.items.reduce((a, x) => a + x.file.size, 0), got = Q.items.reduce((a, x) => a + (["klaar", "dubbel", "fout"].includes(x.st) ? x.file.size : x.got), 0), busy = c("wacht") + c("bezig"), small = Q.items.filter((x) => x.small && x.st === "klaar").length;
-  return h`<section><div class="up"><div class="row sp"><b>${busy ? `${Q.items.length - busy} van ${Q.items.length} geüpload` : `Klaar: ${plural(c("klaar"), "foto", "foto's")} erbij`}</b>${!busy && h`<button class="t" data-a="upclear">Sluiten</button>`}</div>
-    ${busy ? h`<progress max="${tot}" value="${got}"></progress><p class="mut">App openhouden tot alles binnen is.</p>` : ""}
-    ${c("dubbel") > 0 && h`<p>${plural(c("dubbel"), "foto stond", "foto's stonden")} er al in en ${c("dubbel") === 1 ? "is" : "zijn"} niet nog een keer bewaard.</p>`}
-    ${small > 0 && h`<p>${plural(small, "foto is", "foto's zijn")} klein, waarschijnlijk via WhatsApp verstuurd. Heb je het origineel nog in je fotorol? Upload dat dan ook.</p>`}
-    ${c("fout") > 0 && h`<ul>${Q.items.filter((x) => x.st === "fout").map((x) => h`<li>${x.file.name}: ${x.err}</li>`)}</ul>`}${c("fout") > 0 && !busy && h`<button class="b o" data-a="retry">Mislukte foto's opnieuw proberen</button>`}</div></section>`;
+  const c = (s) => Q.items.filter((x) => x.st === s).length, end = (x) => ["klaar", "dubbel", "fout"].includes(x.st), all = Q.items.length, busy = c("wacht") + c("bezig"), over = all - busy, deel = Q.items.reduce((a, x) => a + (end(x) ? 1 : Math.min(0.95, x.got / x.file.size || 0)), 0), small = Q.items.filter((x) => x.small && x.st === "klaar").length;
+  return h`<div class="up"><div class="row sp"><b>${busy ? `Foto ${Math.min(all, over + 1)} van ${all} uploaden` : c("klaar") || !c("fout") ? `Klaar: ${plural(c("klaar"), "foto", "foto's")} erbij` : "Uploaden is niet gelukt"}</b>${!busy && h`<button class="t" data-a="upclear">Sluiten</button>`}</div>
+    ${busy ? h`<progress max="${all}" value="${deel}"></progress><p>${navigator.onLine ? "Houd de site open tot dit klaar is. Je kunt intussen rondkijken." : "Je hebt geen verbinding. We gaan vanzelf verder als die terug is."}</p>` : ""}
+    ${c("dubbel") > 0 && !busy && h`<p>${plural(c("dubbel"), "foto stond", "foto's stonden")} er al in en ${c("dubbel") === 1 ? "is" : "zijn"} niet nog een keer bewaard.</p>`}
+    ${small > 0 && !busy && h`<p>${plural(small, "foto is", "foto's zijn")} klein, waarschijnlijk via WhatsApp verstuurd. Heb je het origineel nog in je fotorol? Upload dat dan ook.</p>`}
+    ${c("fout") > 0 && h`<ul>${Q.items.filter((x) => x.st === "fout").map((x) => h`<li>${x.file.name}: ${x.err}</li>`)}</ul>`}${!busy && h`<div class="row">${c("fout") > 0 && h`<button class="b" data-a="retry">Mislukte foto's opnieuw proberen</button>`}${c("klaar") > 0 && h`<button class="b o" data-a="mijnfotos">Bekijk ze</button>`}</div>`}</div>`;
 }
-let raf; const showUp = () => { raf ||= requestAnimationFrame(() => { raf = 0; const u = $("#up"); if (u) u.innerHTML = val(upbox()); const d = $("#desk"); if (d) d.innerHTML = val(voortgang()); }); };
+// Openen van de fotorol: vanaf hier tot de foto's er zijn (of je annuleert) laten we zien dat er iets gebeurt
+function kiesbestanden(klaar) {
+  const i = $("#pick"), weg = () => { Q.kiest = false; showUp(); }; i.value = "";
+  i.onchange = () => { weg(); klaar(i.files); }; i.oncancel = weg; i.click(); Q.kiest = true; showUp();
+}
+let raf; const showUp = () => { raf ||= requestAnimationFrame(() => { raf = 0; $("#up").innerHTML = val(upbox()); const d = $("#desk"); if (d) d.innerHTML = val(voortgang()); }); };
 // Het origineel gaat in stukken naar Drive. Valt de verbinding weg, dan vragen we waar we gebleven waren.
 async function original(x, id) {
   const CH = 4 << 20, f = x.file; let at = 0, fails = 0, ask = false;
@@ -612,7 +630,7 @@ function enqueue(files, album) {
   if (!Q.items.some((i) => ["wacht", "bezig"].includes(i.st))) Q.items = [];
   Q.items.push(...[...files].map((file) => ({ file, album, st: "wacht", got: 0 })));
   navigator.wakeLock?.request("screen").then((l) => (lock = l)).catch(() => {});
-  $("#up")?.scrollIntoView({ block: "center" }); pump();
+  pump();
 }
 addEventListener("beforeunload", (e) => { if (Q.running) e.preventDefault(); });
 const pickOne = () => new Promise((ok) => { const i = $("#pickone"); i.value = ""; i.onchange = () => ok(i.files[0]); i.click(); });
@@ -723,8 +741,9 @@ addEventListener("keydown", (e) => {
 /* ---------- knoppen ---------- */
 const A = {
   reload: () => go(), iam: (d) => { login({ ...login.step, err: "", pick: d.id ? login.step.members.find((m) => m.id === d.id) : {} }); }, back: () => login({ members: login.step.members }),
-  upload: () => wide() ? void (location.hash = "upload") : sheet({ title: "Foto's uploaden", body: h`<p>Kies foto's uit je fotorol. We bewaren het originele bestand, zodat het scherp genoeg is voor druk. Foto's uit WhatsApp zijn daar te klein voor.</p><label>Album<select id="u-album">${opts([["", "Weet ik niet, sorteer ik later"], ...S.albums.map((a) => [a.id, a.name])], ["", "geen"].includes(F.album) ? "" : F.album)}</select></label><button class="b" id="u-go">Kies foto's</button>` }, (s) => { $("#u-go", s).onclick = () => { const i = $("#pick"), al = $("#u-album", s).value; i.value = ""; i.onchange = () => { s.close(); enqueue(i.files, al); }; i.click(); }; }),
-  upclear: () => { Q.items = []; showUp(); }, retry: () => { Q.items.forEach((x) => { if (x.st === "fout") x.st = "wacht"; }); pump(); },
+  upload: () => wide() ? void (location.hash = "upload") : sheet({ title: "Foto's uploaden", body: h`<p>Kies foto's uit je fotorol. We bewaren het originele bestand, zodat het scherp genoeg is voor druk. Foto's uit WhatsApp zijn daar te klein voor.</p><label>Album<select id="u-album">${opts([["", "Weet ik niet, sorteer ik later"], ...S.albums.map((a) => [a.id, a.name])], ["", "geen"].includes(F.album) ? "" : F.album)}</select></label><button class="b" id="u-go">Kies foto's</button>` }, (s) => { $("#u-go", s).onclick = () => { const al = $("#u-album", s).value; kiesbestanden((l) => enqueue(l, al)); s.close(); }; }),
+  upclear: () => { Q.items = []; showUp(); }, upstop: () => { Q.kiest = false; showUp(); },
+  mijnfotos: () => { F = { ...F, album: "", person: "", uploader: S.me.id, year: "", book: "", q: "", sort: "nieuw" }; P = { total: 0, photos: [] }; Q.items = []; showUp(); if (view === "fotos") return go(); location.hash = "fotos"; }, retry: () => { Q.items.forEach((x) => { if (x.st === "fout") x.st = "wacht"; }); pump(); },
   async files() {
     if (!window.showOpenFilePicker) { const i = $("#pick"); i.value = ""; i.onchange = () => setStage(readInput(i.files)); return i.click(); }
     let l; try { l = await showOpenFilePicker({ multiple: true }); } catch { return; } setStage(Promise.all(l.map(async (x) => ({ file: await x.getFile(), dir: "" }))));
@@ -762,7 +781,7 @@ const A = {
   sort: () => { F = { ...F, album: "geen", person: "", uploader: "", year: "", book: "", q: "" }; P.photos = []; if (view === "fotos") return go(); location.hash = "fotos"; },
   tab: (d) => { const w = d.w; sub[w] = d.id; const vast = w === "merch" || w === "polls"; if (!vast) store.set("sub-" + w, d.id); if (view === w) return vast ? draw() : go(); location.hash = w; },
   // Oude merch gaat naar het album Merch, hetzelfde als de map Merch in Drive.
-  async merchfoto() { const i = $("#pick"), { id } = D.oudId ? { id: D.oudId } : await api("album_add", { name: "Merch" }); i.value = ""; i.onchange = () => enqueue(i.files, id); i.click(); },
+  async merchfoto() { const { id } = D.oudId ? { id: D.oudId } : await api("album_add", { name: "Merch" }); kiesbestanden((l) => enqueue(l, id)); },
   merchdatum(d) {
     const p = D.oud.find((x) => x.id === d.id), [j, m, dg] = (p.wanneer || p.taken?.slice(0, 4) || "").split("-"), nu = +S.today.slice(0, 4), jaren = [...new Set([...Array.from({ length: nu - 2017 }, (_, i) => String(nu + 1 - i)), ...(j ? [j] : [])])].sort().reverse();
     sheet({ title: "Van wanneer is dit?", body: h`<form id="md"><label>Wat is het? (mag leeg)<input id="md-n" maxlength="300" value="${p.caption}" placeholder="Clubtrui"></label><label>Jaar<select id="md-j">${opts([["", "Weet ik niet"], ...jaren.map((x) => [x, x])], j ?? "")}</select></label>
@@ -909,7 +928,7 @@ const A = {
   async nextq() { G.i++; G.z = 0; G.res = null; if (G.i < G.qs.length) draw(); else await go(); scrollTo(0, 0); },
   async stopgame() { G = null; await go(); scrollTo(0, 0); },
   async quotehide({ id }) { if (await sure("Quote weghalen?", "Hij verdwijnt uit het spel.", "Weghalen")) { await api("spel_quote_hide", { id }); go(); } },
-  async logout() { G = null;  await api("logout").catch(() => {}); token = ""; store.set("token", ""); links = {}; store.set("links", {}); prof = {}; store.set("profiel", {}); bolbeeld = {}; store.set("bollen", {}); gifweg(); $("#sheet").close(); login(); },
+  async logout() { G = null;  await api("logout").catch(() => {}); token = ""; store.set("token", ""); links = {}; store.set("links", {}); prof = {}; store.set("profiel", {}); bolbeeld = {}; store.set("bollen", {}); gifweg(); eerder.clear(); $("#sheet").close(); login(); },
 };
 addEventListener("click", async (e) => {
   const b = e.target.closest("[data-a]"); if (!b || b.dataset.busy) return;
