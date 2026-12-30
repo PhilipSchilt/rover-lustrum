@@ -1,10 +1,10 @@
 // De wereld van het bosjesspel: plattegrond en alle pixeltekeningen. Alles is hier getekend, er zijn geen plaatjes nodig.
 export const T = 16, W = 64, H = 40;
 export const START = { x: 12.6, y: 8.6 }, DEUR = { x: 55, y: 12.4 };
-const doek = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.imageSmoothingEnabled = false; return [c, g]; };
-const vak = (g, k, x, y, w, h) => { g.fillStyle = k; g.fillRect(x | 0, y | 0, w | 0, h | 0); };
+export const doek = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.imageSmoothingEnabled = false; return [c, g]; };
+export const vak = (g, k, x, y, w, h) => { g.fillStyle = k; g.fillRect(x | 0, y | 0, w | 0, h | 0); };
 // vast toeval, zodat de stad er elke keer hetzelfde uitziet
-const ruis = (x, y, n = 0) => { let v = (x * 374761393 + y * 668265263 + n * 69069) | 0; v = Math.imul(v ^ (v >>> 13), 1274126177); return ((v ^ (v >>> 16)) >>> 0) / 4294967296; };
+export const ruis = (x, y, n = 0) => { let v = (x * 374761393 + y * 668265263 + n * 69069) | 0; v = Math.imul(v ^ (v >>> 13), 1274126177); return ((v ^ (v >>> 16)) >>> 0) / 4294967296; };
 
 /* ---------- plattegrond: g gras, c klinkers, a asfalt, z zebrapad, w water, b brug, x dicht ---------- */
 export function plattegrond() {
@@ -39,8 +39,8 @@ export function plattegrond() {
 export const dicht = (m, x, y) => { const k = m[y | 0]?.[x | 0]; return !k || k === "x" || k === "w"; };
 
 /* ---------- gebouwen ---------- */
-const raam = (g, x, y, w, h, licht, kozijn = "#e8e4d8") => { vak(g, kozijn, x, y, w, h); vak(g, licht ? "#ffd75e" : "#27355c", x + 1, y + 1, w - 2, h - 2); if (w > 7) vak(g, kozijn, x + (w >> 1), y + 1, 1, h - 2); if (h > 11) vak(g, kozijn, x + 1, y + (h >> 1), w - 2, 1); };
-const steen = (g, k, d, x, y, w, h) => { vak(g, k, x, y, w, h); for (let j = 0; j < h; j += 3) for (let i = (j % 2) * 3; i < w - 1; i += 6) if (ruis(x + i, y + j) > 0.35) vak(g, d, x + i, y + j, 2, 1); };
+export const raam = (g, x, y, w, h, licht, kozijn = "#e8e4d8") => { vak(g, kozijn, x, y, w, h); vak(g, licht ? "#ffd75e" : "#27355c", x + 1, y + 1, w - 2, h - 2); if (w > 7) vak(g, kozijn, x + (w >> 1), y + 1, 1, h - 2); if (h > 11) vak(g, kozijn, x + 1, y + (h >> 1), w - 2, 1); };
+export const steen = (g, k, d, x, y, w, h) => { vak(g, k, x, y, w, h); for (let j = 0; j < h; j += 3) for (let i = (j % 2) * 3; i < w - 1; i += 6) if (ruis(x + i, y + j) > 0.35) vak(g, d, x + i, y + j, 2, 1); };
 const dak = (g, k, d, x, y, w, h) => { vak(g, k, x, y, w, h); for (let j = 1; j < h; j += 3) vak(g, d, x, y + j, w, 1); };
 
 function societeit() { // naar de houten gevel van de sociëteit, kleuren van de foto
@@ -107,7 +107,7 @@ function snackbar() {
   for (let i = 0; i < 10; i++) vak(g, i % 2 ? "#fff" : "#d92b3a", i * 8, 34, 8, 4); vak(g, "#ffe89a", 6, 41, 44, 15); vak(g, "#6b4a3a", 6, 52, 44, 4); vak(g, "#8a5a4a", 14, 45, 5, 7); vak(g, "#c9803a", 15, 44, 3, 9); vak(g, "#fff2b0", 58, 42, 14, 22); vak(g, "#5b3a2a", 57, 41, 1, 23); vak(g, "#5b3a2a", 72, 41, 1, 23); vak(g, "#4a4450", 0, 62, 57, 2);
   return c;
 }
-function auto(k) {
+export function auto(k) {
   const [c, g] = doek(32, 18), K = ["#b8263a", "#8d97a6", "#2f5fae", "#4f6b3a"][k], D = ["#8c1a2b", "#6f7886", "#22488a", "#3b522b"][k];
   if (k === 3) { vak(g, K, 3, 2, 21, 12); vak(g, "#e9e8e2", 3, 1, 21, 2); vak(g, K, 23, 7, 7, 7); vak(g, "#9fc3dc", 5, 4, 5, 4); vak(g, "#9fc3dc", 12, 4, 5, 4); vak(g, "#9fc3dc", 19, 4, 4, 4); vak(g, "#22222c", 0, 5, 3, 7); } // terreinwagen
   else { vak(g, K, 7, 2, 16, 6); vak(g, K, 2, 7, 28, 7); vak(g, "#9fc3dc", 9, 3, 6, 4); vak(g, "#9fc3dc", 16, 3, 6, 4); }
@@ -151,10 +151,11 @@ const ACHTER = ["...hhhhhh...", "..hhhhhhhh..", "..hhhhhhhh..", "..hhhhhhhh..", 
 const ZIJ = ["...hhhhhh...", "..hhhhhhhh..", "..hhhhhhhh..", "..hhhsssss..", "..hhssskss..", "..hsssssss..", "...ssssso...", "...jjjjjj...", "..jjjjjjjj..", "..jjddjjjj..", "..wwsswwww..", "...jjjjjj..."];
 const PET = { 1: "..hhhhhhhh..", 2: "..wkwkwkwk..", 3: "..hhhhhhhh.." }; // politiepetje met blokband
 const BEEN = [["...bb..bb...", "...bb..bb...", "...kk..kk..."], ["...bb..bb...", "...bb..kk...", "...kk......."], ["...bb..bb...", "...kk..bb...", ".......kk..."]];
-function pop(rij, been, kl, om) { const [c, g] = doek(12, 15); [...rij, ...been].forEach((s, y) => [...s].forEach((v, x) => kl[v] && vak(g, kl[v], om ? 11 - x : x, y, 1, 1))); return c; }
+export function pop(rij, been, kl, om) { const [c, g] = doek(12, 15); [...rij, ...been].forEach((s, y) => [...s].forEach((v, x) => kl[v] && vak(g, kl[v], om ? 11 - x : x, y, 1, 1))); return c; }
+export const poppen = (kl) => stel({ ...KL, ...kl });
 const stel = (kl, pet) => { const R = [VOOR, ZIJ, ACHTER, ZIJ].map((r, i) => (pet ? r.map((s, y) => (y === 2 ? (i === 2 ? PET[1] : PET[2]) : s)) : r)); return R.map((r, i) => BEEN.map((b) => pop(r, b, kl, i === 3))); }; // onder, rechts, boven, links
 
-const uit = (rijen, kl) => { const [c, g] = doek(rijen[0].length, rijen.length); rijen.forEach((s, y) => [...s].forEach((v, x) => kl[v] && vak(g, kl[v], x, y, 1, 1))); return c; };
+export const uit = (rijen, kl) => { const [c, g] = doek(rijen[0].length, rijen.length); rijen.forEach((s, y) => [...s].forEach((v, x) => kl[v] && vak(g, kl[v], x, y, 1, 1))); return c; };
 export function tekeningen() {
   const bos = (vies) => { const [c, g] = doek(22, 18), [a, b, d] = vies ? ["#8a7a34", "#a3914a", "#665a26"] : ["#1f7a3c", "#3aa656", "#155a2c"]; for (const [x, y, w, h] of [[4, 2, 14, 15], [1, 6, 20, 10], [2, 4, 18, 13]]) vak(g, a, x, y, w, h); vak(g, d, 3, 15, 16, 2); for (let i = 0; i < 26; i++) vak(g, i % 3 ? b : d, 3 + ruis(i, 1) * 15, 4 + ruis(i, 2) * 11, 2, 1); if (!vies) for (const [x, y] of [[6, 7], [14, 5], [11, 12], [17, 10]]) vak(g, "#ff7aa8", x, y, 2, 2); return c; };
   const boom = (n) => { const [c, g] = doek(32, 40), a = n ? "#c98f2c" : "#2c7f45", b = n ? "#e8b848" : "#45a25a", d = n ? "#a3701e" : "#1f6034"; vak(g, "#5b3a2a", 14, 26, 5, 13); vak(g, "#744c38", 14, 26, 2, 13); for (const [x, y, w, h] of [[8, 0, 16, 28], [3, 4, 26, 21], [0, 9, 32, 12]]) vak(g, a, x, y, w, h); for (let i = 0; i < 60; i++) { const x = ruis(i, 5, n) * 26 + 2, y = ruis(i, 6, n) * 20 + 4; vak(g, x + y < 24 ? b : i % 2 ? d : b, x, y, 3, 2); } vak(g, d, 6, 24, 20, 3); return c; };

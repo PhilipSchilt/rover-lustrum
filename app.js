@@ -514,7 +514,7 @@ screens.spel = () => {
   if (G) return G.i < G.qs.length ? vraag() : uitslag();
   const wait = { zoom: D.wie < 5 && `Gaat open met vijf foto's waarvan zeker is wie erop staat, nu ${D.wie}`, jaar: D.years < 3 && `Gaat open met foto's uit drie verschillende jaren, nu ${D.years}`, eerder: D.hours < 6 && "Gaat open als er meer foto's met een opnametijd zijn", quote: D.playable < 4 && `Gaat open met vier quotes van anderen, nu ${D.playable}`, lijst: !(D.lijsten > 3) && "Gaat open als de oude lijstjes erin staan" };
   const top = D.rank[0]?.points || 1;
-  return h`${wall("Spel", "Wie kent de club het best?", { strip: strip() })}<div class="in"><section class="todos">${D.arcade.map((k) => h`<button class="todo game" data-a="arcade" data-id="${k.id}"><img class="thumb" src="arcade/${k.id}.png" alt=""><span><b>${k.titel}</b><span class="mut">${k.uitleg}${k.lijst[0] && ` Record: ${k.lijst[0].naam}, ${k.lijst[0].punten}`}</span></span></button>`)}${Object.entries(GAMES).map(([k, [t, u]]) => h`<button class="todo game" data-a="play" data-id="${k}" ${raw(wait[k] ? "disabled" : "")}>${thumb()}<span><b>${t}</b><span class="mut">${wait[k] || u}</span></span></button>`)}</section>
+  return h`${wall("Spel", "Wie kent de club het best?", { strip: strip() })}<div class="in"><section class="todos">${D.arcade.filter((k) => !k.id.includes(".")).map((k) => h`<button class="todo game" data-a="arcade" data-id="${k.id}"><img class="thumb" src="arcade/${k.id}.png" alt=""><span><b>${k.titel}</b><span class="mut">${k.uitleg}${k.lijst[0] && ` Record: ${k.lijst[0].naam}, ${k.lijst[0].punten}`}</span></span></button>`)}${Object.entries(GAMES).map(([k, [t, u]]) => h`<button class="todo game" data-a="play" data-id="${k}" ${raw(wait[k] ? "disabled" : "")}>${thumb()}<span><b>${t}</b><span class="mut">${wait[k] || u}</span></span></button>`)}</section>
     <section class="stack"><h2>Ranglijst</h2>${D.rank.length ? h`<ol class="rank">${D.rank.map((r) => h`<li class="${r.id === S.me.id ? "me" : ""}"><s style="width:${(r.points / top) * 100}%"></s>${kop(r.id)}<span>${r.name}</span><b>${r.points}</b></li>`)}</ol><p class="mut">Je beste ronde van elk spel telt.</p>` : h`<p>Nog niemand heeft gespeeld. De eerste staat meteen bovenaan.</p>`}</section>${full()}
     <section><form id="quote"><h2>Quote insturen</h2><p>Hoe meer quotes, hoe leuker het spel. De mooiste kunnen in het boek.</p><label>Wat werd er gezegd?<textarea id="q-body" rows="2" maxlength="300" required></textarea></label>
       <label>Wie zei het?<select id="q-said" required><option value="">Kies een naam</option>${S.members.map((m) => h`<option value="${m.id}">${m.name}</option>`)}</select></label><label>Waar of wanneer? (mag leeg)<input id="q-ctx" maxlength="200"></label><button class="b">Insturen</button></form></section>
@@ -911,9 +911,11 @@ const A = {
   // 8-bitspellen: elk een eigen bestand in arcade/, pas geladen als je het opent
   async arcade({ id }) {
     const k = D.arcade.find((x) => x.id === id); if (!k) return;
-    const { start } = await import(`./arcade/${k.id}.js${new URL(import.meta.url).search}`); let l = k.lijst;
-    start({ naam: k.held, titel: k.titel, lijst: async () => l, sluit: () => view === "spel" && go(),
-      klaar: async (r) => { const u = await api("kies_arcade_score", { spel: id, ...r }); l = (await api("kies_arcade_home")).spellen.find((x) => x.id === id)?.lijst ?? l; return u; } });
+    const { start } = await import(`./arcade/${k.id}.js${new URL(import.meta.url).search}`); let l = D.arcade;
+    // een spel met twee rollen heeft een tweede ranglijst, met een punt in de naam: spel.rol
+    const van = (rol) => (rol ? `${id}.${rol}` : id);
+    start({ naam: k.held, titel: k.titel, leden: S.members.map((m) => m.name), ik: S.me.name, lijst: async (rol) => l.find((x) => x.id === van(rol))?.lijst ?? [], sluit: () => view === "spel" && go(),
+      klaar: async (r, rol) => { const u = await api("kies_arcade_score", { spel: van(rol), ...r }); l = (await api("kies_arcade_home")).spellen; return u; } });
   },
   async play({ id }) {
     const r = await (id === "lijst" ? api("kies_oud_start") : api("spel_start", { game: id }));
