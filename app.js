@@ -79,7 +79,7 @@ const TABS = [["vandaag", "Vandaag"], ["fotos", "Foto's"], ["polls", "Lijstjes"]
 
 const tas = (v) => (sub[v] === "paklijst" ? api("pack", { list: v }) : api(v === "weekend" ? "guesses" : "kies_vak_alles"));
 const loaders = {
-  vandaag: async () => { const [kies, vak] = await Promise.all(["kies_home", "kies_vak_alles"].map((a) => api(a).catch(() => null))); return { kies, vak }; }, kies: async () => { const r = await api("kies_home"); await kiesLaden(true); return r; }, fotos: async () => { await loadPhotos(); return {}; }, polls: async () => { const [a, b] = await Promise.all([api("polls"), api("kies_lijst_home")]); return { ...a, ...b }; }, merch: async () => {
+  vandaag: async () => { const [kies, vak] = await Promise.all(["kies_home", "kies_vak_alles"].map((a) => api(a).catch(() => null))); return { kies, vak }; }, kies: async () => { const r = await api("kies_home"); await kiesLaden(true); return r; }, fotos: async () => { await loadPhotos(); return {}; }, polls: async () => { const [a, b, c] = await Promise.all(["polls", "kies_lijst_home", "kies_rang_home"].map((x) => api(x))); return { ...a, ...b, ...c }; }, merch: async () => {
     const [r, home] = await Promise.all([api("merch"), api("home")]), al = home.albums.find((a) => a.name.toLowerCase() === "merch");
     const o = al ? await api("photos", { album: al.id, sort: "taken", limit: 200 }) : { total: 0, photos: [] };
     r.merch.forEach((m) => fresh(m.photo)); return { ...r, oud: o.photos.map(fresh), oudN: o.total, oudId: al?.id };
@@ -165,12 +165,12 @@ const screens = {
       ${P.photos.length < P.total && h`<button class="b o" data-a="more">Meer laden</button>`}</section></div>`;
   },
   polls() {
-    const idee = (sub.polls ??= D.polls.length ? "stem" : "idee") === "idee", seg = h`<div class="seg">${[["stem", "Stemmen"], ["idee", "Ideeën"]].map(([k, t]) => h`<button data-a="tab" data-w="polls" data-id="${k}" ${pr(sub.polls === k)}>${t}</button>`)}</div>`;
+    const idee = (sub.polls ??= D.rang.length + D.polls.length ? "stem" : "idee") === "idee", seg = h`<div class="seg">${[["stem", "Stemmen"], ["idee", "Ideeën"]].map(([k, t]) => h`<button data-a="tab" data-w="polls" data-id="${k}" ${pr(sub.polls === k)}>${t}</button>`)}</div>`;
     if (idee) return h`${wall("Lijstjes", D.ideeen.length ? `${plural(D.ideeen.length, "idee", "ideeën")} voor het boek` : "Wat moet er in het boek?", { under: seg, strip: strip() })}<div class="in">
       <article class="poll"><form id="lijst"><h2>Jouw idee</h2><label>Welk lijstje?<input id="li-t" maxlength="100" placeholder="Meeste verwondingen" required></label><label>Toelichting (mag leeg)<textarea id="li-b" rows="2" maxlength="300"></textarea></label><button class="b">Indienen</button></form></article>
-      ${D.ideeen.length > 0 && h`<article class="poll"><h2>Stem op de leukste</h2>${D.ideeen.map((q) => h`<div class="lij"><div class="row sp"><div class="grow"><b>${q.title}</b><p class="mut">${who(q.author)}${q.body && `: ${q.body}`}</p></div><button class="vote" data-a="lijststem" data-id="${q.id}" ${pr(q.mine)} aria-label="Stem op ${q.title}">${q.mine ? "♥" : "♡"} ${q.n}</button></div>
-        <div class="row">${q.boek && h`<span class="tag">Komt in het boek</span>`}<button class="t" data-a="newpoll" data-q="${q.title}">Zet op stemming</button>${red() && h`<button class="t" data-a="lijstboek" data-id="${q.id}">${q.boek ? "Toch niet in het boek" : "In het boek"}</button>`}${(red() || q.author === S.me.id) && h`<button class="t mut" data-a="lijstweg" data-id="${q.id}">Weg</button>`}</div></div>`)}</article>`}${full()}</div>`;
-    return h`${wall("Lijstjes", S.openPolls ? `Je moet er nog ${S.openPolls}` : "Je bent bij", { btn: h`<button class="b" data-a="newpoll">Stel een vraag</button>`, under: seg, strip: strip() })}<div class="in">${D.polls.map((q) => h`${poll(q)}${full()}`)}${!D.polls.length && h`<section class="stack"><h2>Nog geen lijstjes</h2><p>Wie trouwt er als eerste? Begin daar maar mee.</p></section>${full()}`}</div>`;
+      ${D.ideeen.length > 0 && h`<article class="poll"><h2>Stem op de leukste</h2>${D.ideeen.map((q) => h`<div class="lij"><div class="row sp"><div class="grow"><b>${q.title}</b>${q.body && h`<p class="mut">${q.body}</p>`}</div><button class="vote" data-a="lijststem" data-id="${q.id}" ${pr(q.mine)} aria-label="Stem op ${q.title}">${q.mine ? "♥" : "♡"} ${q.n}</button></div>
+        <div class="row">${q.boek && h`<span class="tag">Komt in het boek</span>`}<button class="t" data-a="newpoll" data-q="${q.title}">Maak er een ranglijst van</button>${red() && h`<button class="t" data-a="lijstboek" data-id="${q.id}">${q.boek ? "Toch niet in het boek" : "In het boek"}</button>`}${(red() || q.mijn) && h`<button class="t mut" data-a="lijstweg" data-id="${q.id}">Weg</button>`}</div></div>`)}</article>`}${full()}</div>`;
+    return h`${wall("Lijstjes", S.openPolls ? `Je moet er nog ${S.openPolls}` : "Je bent bij", { btn: h`<button class="b" data-a="newpoll">Nieuw lijstje</button>`, under: seg, strip: strip() })}<div class="in">${D.rang.map((q) => h`${rang(q)}${full()}`)}${D.polls.map((q) => h`${poll(q)}${full()}`)}${!(D.rang.length + D.polls.length) && h`<section class="stack"><h2>Nog geen lijstjes</h2><p>Wie komt er het vaakst te laat? Zet iedereen op volgorde, van 1 tot 17.</p></section>${full()}`}</div>`;
   },
   merch() {
     const st = { idee: "Idee", shortlist: "Op de shortlist", maken: "Gaan we maken", nee: "Wordt het niet" };
@@ -187,12 +187,53 @@ const screens = {
   weekend: () => reis("weekend"), vakantie: () => reis("vakantie"),
 };
 
+// Ranglijst: iedereen zet alle clubgenoten op volgorde. De clubranglijst zie je pas als je zelf hebt ingeleverd.
+function rang(q) {
+  const N = S.members.length, half = !q.ik && kladje(q).length > (q.eerste ? 1 : 0);
+  return h`<article class="poll"><div class="row sp"><h2 class="grow">${q.vraag}</h2>${!q.open && h`<span class="tag">Gesloten</span>`}</div>
+    <p class="mut">${q.mee ? `${q.mee} van de ${N} deden mee` : "Nog niemand heeft hem ingevuld"}${q.open && q.closes && `, open tot en met ${dt(localStamp(new Date(q.closes) - 1), { day: "numeric", month: "long" })}`}</p>
+    ${q.stand ? h`<ol class="rl">${q.stand.map((x, i) => h`<li class="${x.id === S.me.id ? "me" : ""}"><b>${i + 1}</b>${face(x.id)}<span>${who(x.id)}</span>${q.mee > 1 && h`<small>gem. ${String(x.gem).replace(".", ",")}</small>`}</li>`)}</ol>` : q.open && h`<p>Zet alle ${N} op volgorde. Daarna zie je de ranglijst van de hele club.</p>`}
+    ${q.open && h`<button class="b ${q.ik ? "o" : ""}" data-a="rang" data-id="${q.id}">${q.ik ? "Mijn volgorde aanpassen" : half ? "Verder met jouw volgorde" : `Maak jouw top ${N}`}</button>`}
+    ${(red() || q.mijn) && h`<div class="row">${q.open && h`<button class="t" data-a="rangsluit" data-id="${q.id}">Sluiten</button>`}<button class="t" data-a="rangweg" data-id="${q.id}">Weghalen</button></div>`}</article>`;
+}
+const kladje = (q) => { const l = store.get("rang-" + q.id, null) ?? q.ik ?? (q.eerste ? [q.eerste] : []); return l.filter((id) => S.members.some((m) => m.id === id)); };
+function rangschik(q, s) {
+  const N = S.members.length, box = $("#rang", s); let l = kladje(q);
+  const bewaar = () => store.set("rang-" + q.id, l), plaats = (id, naar) => { l = l.filter((x) => x !== id); l.splice(Math.max(0, Math.min(l.length, naar)), 0, id); };
+  const teken = (focus) => {
+    const over = S.members.filter((m) => !l.includes(m.id));
+    box.innerHTML = h`${over.length > 0 && h`<div class="tik"><p><b>Wie komt op ${l.length + 1}?</b></p><div class="namen">${over.map((m) => h`<button class="opt" data-zet="${m.id}">${m.name}</button>`)}</div></div>`}
+      ${l.length > 0 && h`<ol class="rl sorteer">${l.map((id, i) => h`<li data-lid="${id}"><b>${i + 1}</b><span>${who(id)}</span><button class="greep" data-greep="${id}" aria-label="${who(id)}, plek ${i + 1}. Sleep, of gebruik pijltje omhoog en omlaag">⇅</button><button class="t" data-uit="${id}" aria-label="${who(id)} eraf">✕</button></li>`)}</ol>`}
+      <div class="lever"><button class="b" id="rang-ok" ${raw(over.length ? "disabled" : "")}>${over.length ? `Nog ${over.length} te gaan` : "Inleveren"}</button></div>`.raw;
+    if (focus) $(`[data-greep="${focus}"]`, box)?.focus();
+  };
+  box.onclick = async (e) => {
+    const z = e.target.closest("[data-zet]"), u = e.target.closest("[data-uit]"), ok = e.target.closest("#rang-ok");
+    if (z) { l.push(z.dataset.zet); if (l.length === N - 1) l.push(S.members.find((m) => !l.includes(m.id)).id); bewaar(); teken(); }
+    else if (u) { l = l.filter((x) => x !== u.dataset.uit); bewaar(); teken(); }
+    else if (ok) { ok.disabled = true; try { await api("kies_rang_zet", { id: q.id, volgorde: l }); store.set("rang-" + q.id, null); s.close(); toast("Ingeleverd."); go(); } catch (x) { ok.disabled = false; toast(x.message); } }
+  };
+  box.onkeydown = (e) => { const g = e.target.closest("[data-greep]"), d = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (!g || !d) return; e.preventDefault(); const id = g.dataset.greep; plaats(id, l.indexOf(id) + d); bewaar(); teken(id); };
+  box.onpointerdown = (e) => {
+    const g = e.target.closest("[data-greep]"); if (!g || e.button) return; e.preventDefault();
+    const id = g.dataset.greep, li = g.closest("li"), ol = li.parentNode; li.classList.add("sleep"); let y = e.clientY, af;
+    const zet = () => {
+      const rij = [...ol.children].filter((x) => x !== li), voor = rij.find((x) => { const r = x.getBoundingClientRect(); return y < r.top + r.height / 2; });
+      if ((voor ?? null) !== li.nextElementSibling) { ol.insertBefore(li, voor ?? null); [...ol.children].forEach((x, i) => { x.firstElementChild.textContent = i + 1; }); }
+    };
+    const rol = () => { const r = s.getBoundingClientRect(), d = y < r.top + 70 ? -9 : y > r.bottom - 110 ? 9 : 0; if (d) { s.scrollTop += d; zet(); } af = requestAnimationFrame(rol); }; af = requestAnimationFrame(rol);
+    const mv = (x) => { y = x.clientY; zet(); }, op = () => { cancelAnimationFrame(af); removeEventListener("pointermove", mv); removeEventListener("pointerup", op); removeEventListener("pointercancel", op); l = [...ol.children].map((x) => x.dataset.lid); bewaar(); teken(id); };
+    addEventListener("pointermove", mv); addEventListener("pointerup", op); addEventListener("pointercancel", op);
+  };
+  teken();
+}
+
 function poll(q, vak) {
   const max = Math.max(1, q.voters), show = q.voted || !q.open;
   return h`<article class="poll"><div class="row sp"><h2 class="grow">${q.question}</h2>${!q.open && h`<span class="tag">Gesloten</span>`}</div>
-    <p class="mut">${!vak && `Van ${who(q.author)}. `}${plural(q.voters, "stemmer", "stemmers")}${q.multi && ", meer antwoorden mogelijk"}${q.anon && ", namen blijven verborgen"}${q.open && q.closes && `, open tot en met ${dt(localStamp(new Date(q.closes) - 1), { day: "numeric", month: "long" })}`}</p>
+    <p class="mut">${plural(q.voters, "stemmer", "stemmers")}${q.multi && ", meer antwoorden mogelijk"}${q.anon && ", namen blijven verborgen"}${q.open && q.closes && `, open tot en met ${dt(localStamp(new Date(q.closes) - 1), { day: "numeric", month: "long" })}`}</p>
     <div class="opts ${q.options.length > 8 ? "veel" : ""}">${q.options.map((o) => h`<button class="opt" data-a="vote" data-id="${o.id}" data-poll="${q.id}" ${pr(o.mine)} ${raw(q.open ? "" : "disabled")}>${show && h`<s style="width:${(o.n / max) * 100}%"></s>`}${face(S.members.find((m) => m.name.toLowerCase() === o.label.trim().toLowerCase())?.id)}<span>${o.label}${show && o.who?.length > 0 && h`<small>${o.who.map(who).join(", ")}</small>`}</span>${show && h`<b>${o.n}</b>`}</button>`)}</div>
-    ${(red() || (!vak && q.author === S.me.id)) && h`<div class="row">${vak && h`<button class="t" data-a="vakpoll" data-id="${q.id}">Bewerken</button>`}${q.open && h`<button class="t" data-a="pollclose" data-id="${q.id}">Sluiten</button>`}<button class="t" data-a="polldel" data-id="${q.id}">Verwijderen</button></div>`}</article>`;
+    ${(red() || (!vak && q.mijn)) && h`<div class="row">${vak && h`<button class="t" data-a="vakpoll" data-id="${q.id}">Bewerken</button>`}${q.open && h`<button class="t" data-a="pollclose" data-id="${q.id}">Sluiten</button>`}<button class="t" data-a="polldel" data-id="${q.id}">Verwijderen</button></div>`}</article>`;
 }
 // Aftellen tot 0:00 uur op de dag zelf. De datum staat bij de instellingen; de commissie mag hem hier ook zetten.
 function klok(v) {
@@ -572,10 +613,12 @@ const A = {
   async bulkdel() { if (!(await sure(`${plural(picked.size, "foto", "foto's")} verwijderen?`, red() ? "De originelen gaan naar de prullenbak van Google Drive en zijn daar nog 30 dagen terug te halen." : "Alleen je eigen foto's gaan weg. De originelen staan nog 30 dagen in de prullenbak van Google Drive.", "Verwijderen"))) return; const r = await api("photo_delete", { ids: [...picked] }); toast(`${plural(r.deleted.length, "foto", "foto's")} verwijderd.`); picked = new Set(); go(); },
   async vote(d) { const q = D.polls.find((x) => x.id === d.poll), on = q.options.filter((o) => o.mine).map((o) => o.id), has = on.includes(d.id); await api("poll_vote", { id: q.id, options: has ? on.filter((x) => x !== d.id) : q.multi ? [...on, d.id] : [d.id] }); return go(); },
   async pollclose(d) { await api("poll_close", { id: d.id }); go(); }, async polldel(d) { if (await sure("Lijstje verwijderen?", "Alle stemmen gaan ook weg.", "Verwijderen")) { await api("poll_delete", { id: d.id }); go(); } },
-  newpoll: (d) => sheet({ title: "Nieuw lijstje", body: h`<form id="np"><label>Vraag<input id="np-q" maxlength="200" required value="${d?.q}"></label><label>Antwoorden, één per regel<textarea id="np-o" rows="5" required></textarea></label><button type="button" class="t" id="np-all">Zet alle clubgenoten erin</button><label>Open tot en met (mag leeg)<input id="np-d" type="date" min="${S.today}"></label><label class="ck"><input type="checkbox" id="np-m">Meer antwoorden mogelijk</label><label class="ck"><input type="checkbox" id="np-a">Verberg wie wat stemt</label><button class="b">Plaatsen</button></form>` }, (s) => {
-    $("#np-all", s).onclick = () => { $("#np-o", s).value = S.members.map((m) => m.name).join("\n"); };
-    $("#np", s).onsubmit = async (e) => { e.preventDefault(); try { sub.polls = "stem"; await api("poll_add", { question: $("#np-q").value, options: $("#np-o").value.split("\n"), closes: $("#np-d").value || null, multi: $("#np-m").checked, anon: $("#np-a").checked }); s.close(); go(); } catch (x) { toast(x.message); } };
+  newpoll: (d) => sheet({ title: "Nieuw lijstje", body: h`<form id="np"><label>Waarop zetten we iedereen op volgorde?<input id="np-q" maxlength="200" placeholder="Vaakst te laat" required value="${d?.q}"></label><p class="mut">Iedereen rangschikt alle ${S.members.length} clubgenoten. Nummer 1 past er het best bij. Niemand ziet dat dit lijstje van jou komt.</p><label>Open tot en met (mag leeg)<input id="np-d" type="date" min="${S.today}"></label><button class="b">Plaatsen</button></form>` }, (s) => {
+    $("#np", s).onsubmit = async (e) => { e.preventDefault(); try { sub.polls = "stem"; await api("kies_rang_add", { vraag: $("#np-q").value, closes: $("#np-d").value || null }); s.close(); go(); } catch (x) { toast(x.message); } };
   }),
+  rang(d) { const q = D.rang.find((x) => x.id === d.id); rangschik(q, sheet({ title: q.vraag, body: h`<p class="mut">Nummer 1 past er het best bij. Tik de namen aan van 1 tot ${S.members.length}; slepen kan daarna nog. Niemand ziet jouw eigen volgorde.</p><div id="rang"></div>` })); },
+  async rangsluit(d) { if (await sure("Lijstje sluiten?", "Daarna kan niemand zijn volgorde nog inleveren of aanpassen. Iedereen ziet dan de uitslag.", "Sluiten")) { await api("kies_rang_sluit", { id: d.id }); go(); } },
+  async rangweg(d) { if (await sure("Lijstje weghalen?", "Het verdwijnt voor iedereen, met alle volgordes erbij.", "Weghalen")) { await api("kies_rang_weg", { id: d.id }); go(); } },
   async vaklike(d) { await api("kies_vak_like", { id: d.id }); go(); },
   async vakweg(d) { if (await sure("Voorspelling weghalen?", "Hij verdwijnt voor iedereen.", "Weghalen")) { await api("kies_vak_weg", { id: d.id, code: geheim[d.id] }); go(); } },
   datum: (d) => sheet({ title: d.id === "weekend" ? "Wanneer is het weekend?" : "Wanneer is de vakantie?", body: h`<form id="df"><label>Eerste dag<input id="df-d" type="date" value="${d.id === "weekend" ? S.weekend : S.holiday}"></label><p class="mut">Leeg laten kan ook, dan staat er dat de datum nog volgt.</p><button class="b">Opslaan</button></form>` }, (s) => { $("#df", s).onsubmit = async (e) => { e.preventDefault(); try { await api("kies_vak_datum", { wat: d.id, datum: $("#df-d").value || null }); s.close(); go(); } catch (x) { toast(x.message); } }; }),

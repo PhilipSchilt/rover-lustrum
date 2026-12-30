@@ -225,3 +225,11 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:6px}legend{font-weight:700
 @media(min-width:800px){.play.heel .lens{inset:58px 0 0}.play.heel .next{bottom:0;padding:16px max(18px,calc(50% - 560px))}}
 @media(min-width:900px){.play.zoom{max-width:none}[data-v=spel] .play.zoom .wall h1{font-size:46px}.play.zoom .namen .opt{min-height:clamp(32px,5.2dvh,54px);padding-block:2px}.play .big{height:50dvh}}
 @media(max-height:660px) and (max-width:899px){.play.zoom:not(.heel) .lens{height:24dvh}.play.zoom .next{min-height:64px}}
+/* Ranglijst van 1 tot 17 */
+.rl{margin:0;padding:0;list-style:none;display:grid;gap:3px}.rl li{display:flex;align-items:center;gap:12px;min-height:46px;padding:2px 10px 2px 0;background:var(--soft);font-weight:700}.rl li>b{flex:none;width:46px;align-self:stretch;display:grid;place-items:center;background:var(--k);color:#fff;font:900 24px/1 var(--big)}.rl li>span{flex:1;min-width:0;overflow-wrap:anywhere}.rl small{font-weight:500;opacity:.75}.rl .face{width:36px;height:36px}.rl .me>span::after{content:" (jij)";font-weight:500}
+.rl:not(.sorteer) li:nth-child(-n+3){min-height:62px;font:900 28px/1 var(--big);background:var(--c)}.rl:not(.sorteer) li:nth-child(-n+3)>b{font-size:36px}.rl:not(.sorteer) li:nth-child(-n+3) small{font-family:"Familjen Grotesk",system-ui,sans-serif;font-size:14px;line-height:1.2;letter-spacing:0}
+@media(min-width:800px){.rl:not(.sorteer){grid-auto-flow:column;grid-template-rows:repeat(9,auto);grid-template-columns:1fr 1fr;column-gap:10px}.rl:not(.sorteer) li:nth-child(-n+3){min-height:46px;font-size:24px}}
+#rang{display:grid;gap:16px}#rang .tik{display:grid;gap:8px}#rang .tik b{font:900 27px/1 var(--big);color:var(--k)}#rang .namen{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}#rang .namen .opt{min-height:46px;padding:4px;justify-content:center;font-size:16px}
+.greep{touch-action:none;cursor:grab;min-width:46px;min-height:44px;font-size:21px;background:none;border:0;color:inherit}.sorteer .t{min-width:40px;text-decoration:none}.sorteer li{user-select:none}.sorteer .sleep{background:var(--c);box-shadow:0 4px 14px #0004;position:relative;z-index:1}
+.lever{position:sticky;bottom:-26px;padding:10px 0 26px;margin-bottom:-26px;background:#fff}.lever .b{width:100%}
+.rl small{flex:none}
