@@ -2,7 +2,7 @@ import { mimeOf, exifDate, localStamp, sha256, previews, put } from "./photo.js"
 import { kopieer } from "./kluis.js"; import { gifje } from "./gif.js";
 import { readDrop, readInput, readHandle, isPhoto, keyOf, Rij } from "./bestanden.js";
 import { importScript, importManifest } from "./importeer.js";
-import { regen, stop as droog } from "./stickers.js";
+import { regen, stop as droog, losse, wis } from "./stickers.js";
 
 const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)];
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt()};`);
@@ -95,6 +95,7 @@ async function gifbij(b) {
     if (!token) return; gifs.set(k, URL.createObjectURL(await r.blob())); $$(`img[data-g="${k}"]`).forEach((i) => { i.src = gifs.get(k); });
   } catch { gifs.delete(k); }
 }
+const STICK = {};
 const gifweg = () => { gifs.forEach((u) => u && URL.revokeObjectURL(u)); gifs.clear(); globalThis.caches?.delete(GK).catch(() => {}); };
 const loaders = {
   club: async () => ({ bollen: await bollen() }), bol: async () => ({ bollen: await bollen() }),
@@ -102,9 +103,11 @@ const loaders = {
   dubbel: async () => { const r = await api("kies_dubbel_home"); r.photos.forEach(fresh); r.paren = r.paren.map((x) => ({ photos: x.map((id) => r.photos.find((p) => p.id === id)) })); return r; },
   wie: async () => { const id = doel || S?.me.id || (await api("home")).me.id, [b, f] = await Promise.all([bollen(), api("photos", { person: id, sort: "taken", limit: 12 })]); return { id, bollen: b, fotos: f.photos.map(fresh), n: f.total }; },
   vandaag: async () => { const [kies, vak, dub] = await Promise.all([["kies_home"], ["kies_vak_alles"], ["kies_dubbel_home", { tel: true }]].map((a) => api(...a).catch(() => null))); return { kies, vak, dub: dub?.n ?? 0 }; }, kies: async () => { const r = await api("kies_home"); await kiesLaden(true); return r; }, fotos: async () => { const [w] = await Promise.all([api("kies_wie_tel", { album: F.album }).catch(() => ({ n: 0 })), loadPhotos()]); return { naamloos: w.n }; }, indelen: async () => { await wieLaden(true); return {}; }, polls: async () => { const [a, b, c, e] = await Promise.all(["polls", "kies_lijst_home", "kies_rang_home", "kies_oud_home"].map((x) => api(x))); return { ...a, ...b, ...c, ...e }; }, merch: async () => {
-    const [r, home, w] = await Promise.all([api("merch"), S?.albums.some((a) => a.name.toLowerCase() === "merch") ? S : api("home"), api("kies_merch_data")]), al = home.albums.find((a) => a.name.toLowerCase() === "merch");
+    const [r, home, w] = await Promise.all([api("merch"), S?.albums.some((a) => a.name.toLowerCase() === "merch") ? S : api("home"), api("kies_merch_data")]), plaat = w.los?.length ? await losse(async () => (await api("kies_stickers")).sleutel).catch(() => null) : null, al = home.albums.find((a) => a.name.toLowerCase() === "merch");
     const o = al ? await api("photos", { album: al.id, sort: "taken", limit: 200 }) : { total: 0, photos: [] };
-    r.merch.forEach((m) => fresh(m.photo)); const van = (p) => p.wanneer || p.taken?.slice(0, 10) || ""; o.photos.forEach((p) => { fresh(p); p.wanneer = w.data[p.id] ?? ""; }); o.photos.sort((a, b) => van(b).localeCompare(van(a)));
+    r.merch.forEach((m) => fresh(m.photo)); const van = (p) => p.wanneer || p.taken?.slice(0, 10) || ""; o.photos.forEach((p) => { fresh(p); p.wanneer = w.data[p.id] ?? ""; });
+    // stukken die samen op één foto staan laten we los zien, in plaats van die foto
+    if (plaat) { const los = w.los.filter((x) => plaat[x.beeld] && o.photos.some((p) => p.id === x.van)), weg = new Set(los.map((x) => x.van)); o.photos = [...o.photos.filter((p) => !weg.has(p.id)), ...los]; o.total += los.length - weg.size; Object.assign(STICK, plaat); } o.photos.sort((a, b) => van(b).localeCompare(van(a)));
     return { ...r, oud: o.photos, oudN: o.total, oudId: al?.id };
   },
   spel: async () => { const [a, b] = await Promise.all([api("spel_home"), api("kies_arcade_home").catch(() => ({ spellen: [] }))]); return { ...a, arcade: b.spellen }; },
@@ -309,8 +312,8 @@ const screens = {
     const st = { idee: "Idee", shortlist: "Op de shortlist", maken: "Gaan we maken", nee: "Wordt het niet" };
     sub.merch ||= !D.merch.length && D.oudN ? "oud" : "ideeen"; // zonder ideeën eerst laten zien wat er al is
     const oud = sub.merch === "oud", seg = h`<div class="seg">${[["ideeen", "Ideeën"], ["oud", "Oude merch"]].map(([k, t]) => h`<button data-a="tab" data-w="merch" data-id="${k}" ${pr(sub.merch === k)}>${t}</button>`)}</div><button class="b groot" data-a="newmerch"><i aria-hidden="true">+</i>Stuur je merch-idee in</button>`;
-    if (oud) { S.oud = D.oud; return h`${wall("Merch", D.oudN ? `${plural(D.oudN, "foto", "foto's")} van wat we al hadden` : "Alles wat we al hadden", { btn: h`<button class="b" data-a="merchfoto">Foto's erbij</button>`, under: seg })}<div class="in">
-      ${D.oud.length ? h`<div class="rail">${D.oud.map((p) => h`<div><button class="kijk" data-a="open" data-id="${p.id}" data-src="oud">${img(p, true)}${p.caption && h`<span>${p.caption}</span>`}</button><p class="van">${merchdt(p) || "Datum onbekend"}${(red() || p.uploader === S.me.id) && h` <button class="t" data-a="merchdatum" data-id="${p.id}">Aanpassen</button>`}</p></div>`)}${Array.from({ length: (4 - (D.oud.length % 4)) % 4 }, () => raw('<i aria-hidden="true"></i>'))}</div>${D.oudN > D.oud.length && h`<button class="b o" data-a="merchalles">Alle ${D.oudN} bekijken</button>`}`
+    if (oud) { S.oud = D.oud.filter((p) => !p.beeld); return h`${wall("Merch", D.oudN ? `${plural(D.oudN, "stuk", "stuks")} van wat we al hadden` : "Alles wat we al hadden", { btn: h`<button class="b" data-a="merchfoto">Foto's erbij</button>`, under: seg })}<div class="in">
+      ${D.oud.length ? h`<div class="rail">${D.oud.map((p) => h`<div><button class="kijk ${p.beeld ? "los" : ""}" data-a="${p.beeld ? "sticker" : "open"}" data-id="${p.id}" data-src="oud">${p.beeld ? h`<img src="${STICK[p.beeld]}" alt="${p.caption}">` : img(p, true)}${p.caption && h`<span>${p.caption}</span>`}</button><p class="van">${merchdt(p) || "Datum onbekend"}${(red() || p.uploader === S.me.id) && h` <button class="t" data-a="merchdatum" data-id="${p.id}">Aanpassen</button>`}</p></div>`)}${Array.from({ length: (4 - (D.oud.length % 4)) % 4 }, () => raw('<i aria-hidden="true"></i>'))}</div>${D.oudN > D.oud.length && D.oud.length > 0 && h`<button class="b o" data-a="merchalles">Alle ${D.oudN} bekijken</button>`}`
         : h`<section class="stack"><div class="rail leeg" aria-hidden="true"><i></i><i></i><i></i></div><h2>De kast is nog leeg</h2><p>Oude truien, petten, glazen: leg ze even op de grond, maak een foto en zet hem erbij.</p><button class="b" data-a="merchfoto">Zet er foto's in</button></section>`}</div>`; }
     return h`${wall("Merch", "Stem op wat je echt zou dragen", { under: seg, strip: strip() })}<div class="in"><div class="rack">${D.merch.map((m, i) => h`${i > 0 && full()}<article class="idea">${m.photo?.g ? h`<img src="${m.photo.g}" alt="${m.title}" loading="lazy">` : h`<div class="blank" aria-hidden="true">${m.title}</div>`}
       <div class="row sp" style="flex-wrap:nowrap"><div class="grow"><h2>${m.title}</h2><p class="mut">${who(m.author)}${m.status !== "idee" && `, ${st[m.status].toLowerCase()}`}</p></div><button class="vote" data-a="merchvote" data-id="${m.id}" ${pr(m.mine)} aria-label="Stem op ${m.title}">${m.mine ? "♥" : "♡"} ${m.n}</button></div>${m.body && h`<p>${m.body}</p>`}
@@ -899,12 +902,13 @@ const A = {
   tab: (d) => { const w = d.w; sub[w] = d.id; const vast = w === "merch" || w === "polls"; if (!vast) store.set("sub-" + w, d.id); if (view === w) return vast ? draw() : go(); location.hash = w; },
   // Oude merch gaat naar het album Merch, hetzelfde als de map Merch in Drive.
   async merchfoto() { const { id } = D.oudId ? { id: D.oudId } : await api("album_add", { name: "Merch" }); kiesbestanden((l) => enqueue(l, id)); },
+  sticker: ({ id }) => { const p = D.oud.find((x) => x.id === id); sheet({ title: p.caption, body: h`<div class="stack stickergroot"><img src="${STICK[p.beeld]}" alt="${p.caption}"><p class="mut">${merchdt(p) || "Datum onbekend"}</p></div>` }); },
   merchdatum(d) {
     const p = D.oud.find((x) => x.id === d.id), [j, m, dg] = (p.wanneer || p.taken?.slice(0, 4) || "").split("-"), nu = +S.today.slice(0, 4), jaren = [...new Set([...Array.from({ length: nu - 2017 }, (_, i) => String(nu + 1 - i)), ...(j ? [j] : [])])].sort().reverse();
     sheet({ title: "Van wanneer is dit?", body: h`<form id="md"><label>Wat is het? (mag leeg)<input id="md-n" maxlength="300" value="${p.caption}" placeholder="Clubtrui"></label><label>Jaar<select id="md-j">${opts([["", "Weet ik niet"], ...jaren.map((x) => [x, x])], j ?? "")}</select></label>
       <label>Maand (mag leeg)<select id="md-m">${opts([["", "Alleen het jaar"], ...Array.from({ length: 12 }, (_, i) => [String(i + 1).padStart(2, "0"), dt(`2026-${String(i + 1).padStart(2, "0")}-01`, { month: "long" })])], m ?? "")}</select></label><label id="md-dl">Dag (mag leeg)<select id="md-d">${opts([["", "Geen dag"], ...Array.from({ length: 31 }, (_, i) => [String(i + 1).padStart(2, "0"), String(i + 1)])], dg ?? "")}</select></label><button class="b">Opslaan</button></form>` }, (s) => {
       const J = $("#md-j", s), M = $("#md-m", s), T = $("#md-d", s), zie = () => { M.disabled = !J.value; T.disabled = !J.value || !M.value; }; J.onchange = M.onchange = zie; zie();
-      $("#md", s).onsubmit = async (e) => { e.preventDefault(); const w = [J.value, J.value && M.value, J.value && M.value && T.value].filter(Boolean).join("-"), n = $("#md-n", s).value; try { await api("kies_merch_datum", { id: p.id, wanneer: w }); if (n !== p.caption) await api("photo_edit", { ids: [p.id], caption: n }); s.close(); toast("Opgeslagen."); go(); } catch (x) { toast(x.message); } };
+      $("#md", s).onsubmit = async (e) => { e.preventDefault(); const w = [J.value, J.value && M.value, J.value && M.value && T.value].filter(Boolean).join("-"), n = $("#md-n", s).value; try { await api("kies_merch_datum", { id: p.id, wanneer: w, ...(p.beeld && { titel: n }) }); if (!p.beeld && n !== p.caption) await api("photo_edit", { ids: [p.id], caption: n }); s.close(); toast("Opgeslagen."); go(); } catch (x) { toast(x.message); } };
     });
   },
   merchalles: () => { F = { ...F, album: D.oudId, person: "", uploader: "", year: "", book: "", q: "" }; P.photos = []; location.hash = "fotos"; },
@@ -1048,7 +1052,7 @@ const A = {
   async nextq() { G.i++; G.z = 0; G.res = null; if (G.i < G.qs.length) draw(); else await go(); scrollTo(0, 0); },
   async stopgame() { G = null; await go(); scrollTo(0, 0); },
   async quotehide({ id }) { if (await sure("Quote weghalen?", "Hij verdwijnt uit het spel.", "Weghalen")) { await api("spel_quote_hide", { id }); go(); } },
-  async logout() { G = null; await meldAf(); await api("logout").catch(() => {}); token = ""; store.set("token", ""); links = {}; store.set("links", {}); prof = {}; store.set("profiel", {}); bolbeeld = {}; store.set("bollen", {}); gifweg(); eerder.clear(); $("#sheet").close(); login(); },
+  async logout() { G = null; await meldAf(); await api("logout").catch(() => {}); token = ""; store.set("token", ""); links = {}; store.set("links", {}); prof = {}; store.set("profiel", {}); bolbeeld = {}; store.set("bollen", {}); gifweg(); wis(); for (const k in STICK) delete STICK[k]; eerder.clear(); $("#sheet").close(); login(); },
 };
 addEventListener("click", async (e) => {
   const b = e.target.closest("[data-a]"); if (!b || b.dataset.busy) return;

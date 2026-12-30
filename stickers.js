@@ -10,6 +10,13 @@ const laad = async (sleutel) => {
     const x = c.getContext("2d"); x.shadowColor = "#0005"; x.shadowBlur = 9; x.shadowOffsetY = 4; x.drawImage(i, p, p); return c;
   }));
 };
+// Dezelfde stickers groot, los van elkaar, voor Oude merch: { logo, jeep, zebra }
+let los;
+export const losse = (sleutel) => (los ??= (async () => {
+  const [buf, k] = await Promise.all([fetch("stickers-groot.bin?v=1").then((r) => { if (!r.ok) throw new Error("geen stickers"); return r.arrayBuffer(); }), sleutel()]);
+  return JSON.parse(new TextDecoder().decode(await ontsleutel(Uint8Array.from(atob(k), (c) => c.charCodeAt()), buf.slice(0, 12), buf.slice(12))));
+})().catch((e) => { los = null; throw e; }));
+export const wis = () => { los = null; sprites = null; };
 export const stop = () => { bezig?.(); bezig = null; };
 export async function regen(sleutel, nog) {
   try { sprites = await (sprites ??= laad(sleutel)); } catch (e) { sprites = null; return console.warn(e.message); }
