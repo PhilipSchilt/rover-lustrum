@@ -290,3 +290,6 @@ a.b{display:inline-flex;align-items:center;justify-content:center;text-decoratio
 @media(max-height:700px){.wieis .opt{min-height:38px}.tweekeus.keus button{min-height:52px}}@media(min-width:800px){body[data-v=indelen] main:has(.kies){padding:56px 0 0}.wieis .namen{grid-template-columns:repeat(9,1fr)}}.wieknop{border-bottom:0!important;padding-bottom:0}
 /* Op je beginscherm */
 .appicoon,.appuitleg img{border:2px solid var(--ink);border-radius:16px;background:#fff}.appuitleg .row{flex-wrap:nowrap;align-items:center}.appuitleg .stappen{margin:0;padding-left:24px;display:grid;gap:10px}.clubcode{overflow-wrap:anywhere;user-select:all}
+/* Niets mag breder zijn dan het scherm: lange woorden breken af en de pagina zelf knipt af */
+#app{overflow-x:clip}h1,h2,h3{overflow-wrap:anywhere;hyphens:auto}.lij b,.todo b,.guess b,.item span,.mut,p{overflow-wrap:break-word;min-width:0}
+[data-v=polls] .poll h2{font-size:clamp(28px,8.6vw,40px)}.rl.kort li>span{overflow-wrap:normal}@media(max-width:700px){.rl.kort li{gap:8px;padding-right:2px}.rl.kort li>b,.rl.kort:not(.sorteer) li:nth-child(-n+3)>b{width:28px;font-size:18px}.rl.kort li,.rl.kort:not(.sorteer) li:nth-child(-n+3){font-size:clamp(13px,3.9vw,16px)}[data-v=polls] .poll:has(.rl.kort){padding-inline:6px}}
