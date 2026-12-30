@@ -56,7 +56,7 @@ nav.bar i{position:absolute;top:4px;right:2px;min-width:20px;height:20px;border-
 .tile em{position:absolute;left:6px;bottom:6px;display:flex;gap:4px;font:700 13px/1 "Familjen Grotesk",sans-serif}.tile em span{padding:4px 7px;border-radius:11px;background:#fff;color:var(--ink)}.tile em .bk{background:#b3100b;color:#fff}
 .tile .noimg{display:grid;place-content:center;height:100%;font-size:13px;padding:8px;overflow-wrap:anywhere}
 .tile[aria-pressed=true]::after{content:"✓";position:absolute;inset:0;display:grid;place-content:center;background:#b3100bb8;color:#fff;font:700 38px/1 sans-serif}
-.selbar{position:fixed;inset:auto 0 calc(58px + env(safe-area-inset-bottom));z-index:6;background:var(--k);color:#fff;padding:9px 16px}.selbar .chips{align-items:center;gap:8px}.selbar b{flex:none}.selbar .chip{background:#fff;color:var(--ink)}@media(min-width:800px){.selbar{bottom:0}}
+.selbar{position:fixed;inset:auto 0 calc(var(--nb,58px) + env(safe-area-inset-bottom));z-index:6;background:var(--k);color:#fff;padding:9px 16px}.selbar .chips{align-items:center;gap:8px}.selbar b{flex:none}.selbar .chip{background:#fff;color:var(--ink)}@media(min-width:800px){.selbar{bottom:0}}
 .up{background:var(--c);color:var(--k);padding:18px 16px;margin-inline:-16px;display:grid;gap:8px}.up b{font:900 32px/.95 var(--big);letter-spacing:-.02em}.up .mut{color:inherit}
 progress{appearance:none;width:100%;height:14px;border:0;background:#fff}progress::-webkit-progress-bar{background:#fff}progress::-webkit-progress-value{background:var(--k)}progress::-moz-progress-bar{background:var(--k)}
 .up ul{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:15px;max-height:180px;overflow:auto}
@@ -140,7 +140,7 @@ body:has(.side) main{padding-right:400px}body:has(.side) #toast{right:416px}
 /* kiezen: de foto vult het scherm, knoppen binnen duimbereik */
 [data-v=kies]{--c:#ff9f9a;--k:#5b0a1f}
 .kop select{border-color:currentColor!important;font-weight:700}
-.kies{height:calc(100dvh - 58px - env(safe-area-inset-bottom));display:grid;grid-template-rows:auto 1fr auto auto;background:var(--ink)}body[data-v=kies] main:has(.kies){padding-bottom:0}
+.kies{height:calc(100dvh - var(--nb,58px) - env(safe-area-inset-bottom));display:grid;grid-template-rows:auto 1fr auto auto;background:var(--ink)}body[data-v=kies] main:has(.kies){padding-bottom:0}
 .kies header{display:flex;align-items:center;gap:16px;padding:calc(6px + env(safe-area-inset-top)) 16px 6px;background:var(--c);color:var(--k)}.kies header .kop{flex:1}.kies header select{min-height:44px;border:0!important}.kies header .t:disabled{opacity:.4}
 .kies .foto{overflow:hidden;min-height:0;height:100%;width:100%}.kies .foto img{width:100%;height:100%;object-fit:contain;display:block}.kies .noimg{color:#fff}
 .uitleg{display:flex;justify-content:space-between;gap:12px;color:#fff;font-size:15px;padding:8px 16px;min-height:38px}
@@ -220,8 +220,8 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:6px}legend{font-weight:700
 /* Ingezoomd: op de computer foto links en namen rechts; na het antwoord de hele foto schermvullend */
 .lens{position:relative}.lens img{position:relative}
 @media(min-width:900px){.play.zoom{display:grid;grid-template-columns:1fr 400px;grid-template-rows:auto 1fr auto;height:calc(100dvh - 56px)}body:has(.play.zoom) main{padding-bottom:0}.play.zoom .lens{grid-column:1;grid-row:1/4;height:100%;min-height:0}.play.zoom>:not(.lens){grid-column:2}.play.zoom .namen{grid-template-columns:repeat(2,1fr);align-content:start;overflow:auto;padding:12px 12px 0;gap:6px}.play.zoom .namen .opt{min-height:clamp(38px,6dvh,54px)}.play.zoom .in{width:100%;padding-inline:20px}}
-.play.heel .lens{position:fixed;inset:0 0 calc(58px + env(safe-area-inset-bottom));z-index:3;height:auto;background:var(--ink)}.play.heel .lens::before{content:"";position:absolute;inset:-40px;background:var(--f) 50%/cover;filter:blur(26px) brightness(.55)}
-.play.heel .next{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom));z-index:4;width:auto;max-width:none;margin:0;padding:14px 18px;background:#062a19;color:#fff}.play.heel .next .mut{color:#fffd}.play.heel .next .b{background:#f3c95b;color:#062a19}.play.heel .lens img{height:calc(100% - 84px)}
+.play.heel .lens{position:fixed;inset:0 0 calc(var(--nb,58px) + env(safe-area-inset-bottom));z-index:3;height:auto;background:var(--ink)}.play.heel .lens::before{content:"";position:absolute;inset:-40px;background:var(--f) 50%/cover;filter:blur(26px) brightness(.55)}
+.play.heel .next{position:fixed;left:0;right:0;bottom:calc(var(--nb,58px) + env(safe-area-inset-bottom));z-index:4;width:auto;max-width:none;margin:0;padding:14px 18px;background:#062a19;color:#fff}.play.heel .next .mut{color:#fffd}.play.heel .next .b{background:#f3c95b;color:#062a19}.play.heel .lens img{height:calc(100% - 84px)}
 @media(min-width:800px){.play.heel .lens{inset:58px 0 0}.play.heel .next{bottom:0;padding:16px max(18px,calc(50% - 560px))}}
 @media(min-width:900px){.play.zoom{max-width:none}[data-v=spel] .play.zoom .wall h1{font-size:46px}.play.zoom .namen .opt{min-height:clamp(32px,5.2dvh,54px);padding-block:2px}.play .big{height:50dvh}}
 @media(max-height:660px) and (max-width:899px){.play.zoom:not(.heel) .lens{height:24dvh}.play.zoom .next{min-height:64px}}
@@ -246,3 +246,20 @@ i.face{display:grid;place-items:center;background:var(--k);color:#fff;font:900 2
 .rl i.face,.rank i.face{font-size:20px}.sorteer li{gap:10px}.sorteer .face{width:32px;height:32px}.prof .face{margin-right:12px}
 .pf{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}@media(min-width:700px){.pf{grid-template-columns:repeat(4,1fr)}}
 .snij{position:relative;width:min(100%,46dvh);aspect-ratio:1;margin:auto;overflow:hidden;background:var(--ink);color:#fff;touch-action:none;cursor:grab;display:grid;place-items:center}.snij img{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;user-select:none}.snij:has(img)::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 200px #0009;pointer-events:none}#sn-z{padding:0;accent-color:var(--k)}
+/* Clubgenoten en bolletjes */
+[data-v=club],[data-v=wie],[data-v=bol]{--c:#17306b;--k:#17306b}[data-v=club] .wall,[data-v=wie] .wall,[data-v=bol] .wall{color:#fff}[data-v=club] .wall .b{background:#fff;color:var(--k)}[data-v=wie] .wall .in,[data-v=bol] .wall .in{position:relative}
+[data-v=club] .wall{padding-bottom:0}[data-v=club] .scene{display:block;height:104px;margin-top:14px;background:url(thema/speldjes.svg) 50% 0/auto 100% repeat-x}
+[data-v=bol] .wall h1{font-size:clamp(46px,11vw,92px);line-height:.86;overflow-wrap:anywhere}.uitl{font-size:19px}a.t.ik{text-decoration:none}
+.koppen{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:16px 8px}.koppen a{display:grid;justify-items:center;gap:6px;color:inherit;text-decoration:none;font-weight:700;font-size:15px;text-align:center}.koppen .face{width:70px;height:70px}.koppen i.face{font-size:34px}
+.pfoto{display:flex}.pfoto button{position:relative;border-radius:50%;padding:0;background:none}.pfoto em{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);background:#fff;color:var(--k);font:700 14px/1 "Familjen Grotesk",sans-serif;padding:7px 12px;border-radius:14px;white-space:nowrap}.pfoto .face,.pfoto .bol{width:150px;height:150px;border:7px solid #fff;font-size:76px}.pfoto i.face{background:#4a68b3}.pfoto .bol b{font-size:62px}
+.bol{display:grid;place-items:center;flex:none;width:54px;height:54px;border-radius:50%;object-fit:cover;overflow:hidden}.bol b{font:900 25px/1 var(--big);color:#fff;padding-bottom:3px;text-shadow:0 1px 5px #000a}
+.bolwolk{display:flex;flex-wrap:wrap;gap:8px}.bolwolk .bol{border:2px solid #fff}
+.bolrij{display:flex;align-items:center;gap:16px;min-height:74px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}.bolrij b{display:block;font:900 26px/1 var(--big);letter-spacing:-.015em;color:var(--k);overflow-wrap:anywhere}.bolrij .bol b{color:#fff;font-size:25px}.bolrij small{display:block;color:var(--mut);font-size:16px;padding-top:3px}.bolrij .face{width:54px;height:54px}
+@media(min-width:800px){.bollijst{display:grid;grid-template-columns:1fr 1fr;column-gap:40px}[data-v=wie] .pfoto .face,[data-v=bol] .pfoto .bol{width:210px;height:210px}[data-v=wie] .wall .in,[data-v=bol] .wall .in{padding-right:max(260px,16px)}[data-v=wie] .pfoto,[data-v=bol] .pfoto{position:absolute;right:16px;top:10px}[data-v=wie] .wall,[data-v=bol] .wall{min-height:270px}.koppen{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}.koppen .face{width:84px;height:84px}}
+.bolvoor{display:grid;justify-items:center}.bolvoor .bol{width:110px;height:110px}.bolvoor .bol b{font-size:50px}#bf fieldset{border:0;padding:0;margin:0;display:grid;gap:10px}#bf legend{font-weight:700;padding:0 0 6px}#bf input[type=color]{width:84px;height:48px;padding:3px;border:2px solid var(--line);background:#fff}#bf #bf-k label{width:auto}
+.wiel{flex-wrap:wrap}.wiel>input{flex:1 1 170px;min-height:42px}.wiel label{flex:1 0 130px!important}
+[data-v=club] .wall .t,[data-v=wie] .wall .t,[data-v=bol] .wall .t{color:#fff;border-color:#fff}
+/* Telefoon: de knoppen onderaan in twee rijen van vier, zodat ze groot zijn */
+@media(max-width:699px){:root{--nb:110px}main{padding-bottom:calc(128px + env(safe-area-inset-bottom))}nav.bar{display:grid;grid-template-columns:repeat(4,1fr);padding-inline:0}nav.bar a{min-height:54px;font-size:clamp(19px,5.6vw,24px);padding:0 2px 3px;border:solid var(--line);border-width:0 1px 1px 0}nav.bar a:nth-child(4n){border-right:0}nav.bar a:nth-child(n+5){border-bottom:0}nav.bar i{top:5px;right:5px}}
+@media(min-width:800px) and (max-width:1120px){nav.bar{gap:0}nav.bar a{padding-inline:7px;font-size:22px}}
+[data-v=club] nav.bar a[aria-current],[data-v=wie] nav.bar a[aria-current],[data-v=bol] nav.bar a[aria-current]{color:#fff}
