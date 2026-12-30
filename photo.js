@@ -2,9 +2,9 @@
 const TYPES = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", heic: "image/heic", heif: "image/heif", gif: "image/gif", tif: "image/tiff", tiff: "image/tiff", avif: "image/avif" };
 export const mimeOf = (f) => (f.type === "image/jpg" ? "image/jpeg" : f.type) || TYPES[f.name.split(".").pop().toLowerCase()] || "";
 
-// Opnamedatum uit EXIF, als "JJJJ-MM-DD UU:MM:SS", of null.
-export function exifDate(buf) {
-  const u = new Uint8Array(buf, 0, Math.min(buf.byteLength, 2 << 20));
+// Opnamedatum uit EXIF als "JJJJ-MM-DD UU:MM:SS" of null, en de plek als { lat, lon } of null.
+export function exif(buf) {
+  const u = new Uint8Array(buf, 0, Math.min(buf.byteLength, 2 << 20)); let datum = null, plek = null;
   for (let i = 0; i < u.length - 14; i++) {
     if (u[i] !== 69 || u[i + 1] !== 120 || u[i + 2] !== 105 || u[i + 3] !== 102 || u[i + 4] || u[i + 5]) continue;
     const t = i + 6, le = u[t] === 73;
@@ -12,18 +12,26 @@ export function exifDate(buf) {
     try {
       const d = new DataView(buf, t), dir = (at) => {
         const m = {}, n = d.getUint16(at, le);
-        for (let k = 0; k < n; k++) { const e = at + 2 + k * 12; m[d.getUint16(e, le)] = { n: d.getUint32(e + 4, le), v: d.getUint32(e + 8, le) }; }
+        for (let k = 0; k < n; k++) { const e = at + 2 + k * 12; m[d.getUint16(e, le)] = { n: d.getUint32(e + 4, le), v: d.getUint32(e + 8, le), at: e + 8 }; }
         return m;
       };
       const text = (x) => x && String.fromCharCode(...new Uint8Array(buf, t + x.v, 19));
       const zero = dir(d.getUint32(4, le)), ex = zero[0x8769] ? dir(zero[0x8769].v) : {};
       for (const s of [text(ex[0x9003]), text(ex[0x9004]), text(zero[0x0132])]) {
         const m = s && s.match(/^((?:19|20)\d\d):(0[1-9]|1[0-2]):(0[1-9]|[12]\d|3[01]) ([01]\d|2[0-3]):([0-5]\d):([0-5]\d)/);
-        if (m) return `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:${m[6]}`;
+        if (m) { datum = `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:${m[6]}`; break; }
       }
+      try {
+        const g = zero[0x8825] ? dir(zero[0x8825].v) : {}, graad = (x, ref) => {
+          const [a, b, c] = [0, 8, 16].map((o) => { const n = d.getUint32(x.v + o + 4, le); return n ? d.getUint32(x.v + o, le) / n : 0; });
+          return (a + b / 60 + c / 3600) * (/[SW]/.test(String.fromCharCode(d.getUint8(ref.at))) ? -1 : 1);
+        };
+        if (g[1] && g[2] && g[3] && g[4]) { const lat = graad(g[2], g[1]), lon = graad(g[4], g[3]); if (Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && (lat || lon)) plek = { lat, lon }; }
+      } catch { /* geen leesbare plek */ }
+      if (datum || plek) return { datum, plek };
     } catch { /* kapotte EXIF: verder zoeken */ }
   }
-  return null;
+  return { datum, plek };
 }
 const pad = (n) => String(n).padStart(2, "0");
 export const localStamp = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
