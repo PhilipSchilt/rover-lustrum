@@ -1,9 +1,9 @@
 // Stickerregen op Merch. De plaatjes staan versleuteld in stickers.bin; de sleutel komt pas na het inloggen.
+import { ontsleutel } from "./kluis.js";
 let sprites, bezig;
 const laad = async (sleutel) => {
   const [buf, k] = await Promise.all([fetch("stickers.bin?v=1").then((r) => { if (!r.ok) throw new Error("geen stickers"); return r.arrayBuffer(); }), sleutel()]);
-  const key = await crypto.subtle.importKey("raw", Uint8Array.from(atob(k), (c) => c.charCodeAt()), "AES-GCM", false, ["decrypt"]);
-  const l = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(0, 12) }, key, buf.slice(12))));
+  const l = JSON.parse(new TextDecoder().decode(await ontsleutel(Uint8Array.from(atob(k), (c) => c.charCodeAt()), buf.slice(0, 12), buf.slice(12))));
   return Promise.all(l.map(async (src) => {
     const i = new Image(); i.src = src; await i.decode();
     const c = document.createElement("canvas"), p = 14; c.width = i.width + 2 * p; c.height = i.height + 2 * p;

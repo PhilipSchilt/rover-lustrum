@@ -217,3 +217,11 @@ a.t{display:inline-flex;align-items:center}
 /* veel antwoorden: twee kolommen */
 .opts.veel{grid-template-columns:1fr 1fr}.opts.veel .opt{min-height:50px;padding:6px 10px;gap:8px;font-size:16px}.opts.veel .opt b{font-size:28px}.opts.veel .face{width:32px;height:32px}.opts.veel .opt span{min-width:0;overflow-wrap:anywhere}@media(min-width:800px){.opts.veel{grid-template-columns:repeat(3,1fr)}}
 fieldset{border:0;padding:0;margin:0;display:grid;gap:6px}legend{font-weight:700;padding:0 0 4px}
+/* Ingezoomd: op de computer foto links en namen rechts; na het antwoord de hele foto schermvullend */
+.lens{position:relative}.lens img{position:relative}
+@media(min-width:900px){.play.zoom{display:grid;grid-template-columns:1fr 400px;grid-template-rows:auto 1fr auto;height:calc(100dvh - 56px)}body:has(.play.zoom) main{padding-bottom:0}.play.zoom .lens{grid-column:1;grid-row:1/4;height:100%;min-height:0}.play.zoom>:not(.lens){grid-column:2}.play.zoom .namen{grid-template-columns:repeat(2,1fr);align-content:start;overflow:auto;padding:12px 12px 0;gap:6px}.play.zoom .namen .opt{min-height:clamp(38px,6dvh,54px)}.play.zoom .in{width:100%;padding-inline:20px}}
+.play.heel .lens{position:fixed;inset:0 0 calc(58px + env(safe-area-inset-bottom));z-index:3;height:auto;background:var(--ink)}.play.heel .lens::before{content:"";position:absolute;inset:-40px;background:var(--f) 50%/cover;filter:blur(26px) brightness(.55)}
+.play.heel .next{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom));z-index:4;width:auto;max-width:none;margin:0;padding:14px 18px;background:#062a19;color:#fff}.play.heel .next .mut{color:#fffd}.play.heel .next .b{background:#f3c95b;color:#062a19}.play.heel .lens img{height:calc(100% - 84px)}
+@media(min-width:800px){.play.heel .lens{inset:58px 0 0}.play.heel .next{bottom:0;padding:16px max(18px,calc(50% - 560px))}}
+@media(min-width:900px){.play.zoom{max-width:none}[data-v=spel] .play.zoom .wall h1{font-size:46px}.play.zoom .namen .opt{min-height:clamp(32px,5.2dvh,54px);padding-block:2px}.play .big{height:50dvh}}
+@media(max-height:660px) and (max-width:899px){.play.zoom:not(.heel) .lens{height:24dvh}.play.zoom .next{min-height:64px}}

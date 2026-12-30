@@ -1,4 +1,5 @@
 import { mimeOf, exifDate, localStamp, sha256, previews, put } from "./photo.js";
+import { kopieer } from "./kluis.js";
 import { readDrop, readInput, readHandle, isPhoto, keyOf, Rij } from "./bestanden.js";
 import { importScript, importManifest } from "./importeer.js";
 import { regen, stop as droog } from "./stickers.js";
@@ -13,7 +14,7 @@ const store = { get(k, d) { try { return JSON.parse(localStorage.getItem("rover.
 let token = store.get("token", ""), S = null, view = "vandaag", D = {}, code = "";
 let F = { album: "", person: "", uploader: "", year: "", book: "", app: "", sort: "taken", q: "" }, P = { total: 0, photos: [] }, picked = null, cur = -1;
 // Weekend en Vakantie zijn hetzelfde scherm met elk een eigen gokronde en paklijst. Merch heeft ideeën en oude merch.
-const sub = { weekend: store.get("sub-weekend", "locatie"), vakantie: store.get("sub-vakantie", "voorspel"), merch: "ideeen" };
+const sub = { weekend: store.get("sub-weekend", "locatie"), vakantie: store.get("sub-vakantie", "voorspel"), merch: "" };
 if (sub.vakantie === "locatie") sub.vakantie = "voorspel";
 const geheim = store.get("geheim", {}); // codes van eigen voorspellingen: alleen dit toestel weet welke van jou zijn
 const Q = { items: [], running: 0, album: "" };
@@ -173,6 +174,7 @@ const screens = {
   },
   merch() {
     const st = { idee: "Idee", shortlist: "Op de shortlist", maken: "Gaan we maken", nee: "Wordt het niet" };
+    sub.merch ||= !D.merch.length && D.oudN ? "oud" : "ideeen"; // zonder ideeën eerst laten zien wat er al is
     const oud = sub.merch === "oud", seg = h`<div class="seg">${[["ideeen", "Ideeën"], ["oud", "Oude merch"]].map(([k, t]) => h`<button data-a="tab" data-w="merch" data-id="${k}" ${pr(sub.merch === k)}>${t}</button>`)}</div>`;
     if (oud) { S.oud = D.oud; return h`${wall("Merch", D.oudN ? `${plural(D.oudN, "foto", "foto's")} van wat we al hadden` : "Alles wat we al hadden", { btn: h`<button class="b" data-a="merchfoto">Foto's erbij</button>`, under: seg })}<div class="in">${uploads()}
       ${D.oud.length ? h`<div class="rail">${D.oud.map((p) => h`<button data-a="open" data-id="${p.id}" data-src="oud">${img(p, true)}${(p.caption || p.taken) && h`<span>${p.caption || p.taken.slice(0, 4)}</span>`}</button>`)}${Array.from({ length: (4 - (D.oud.length % 4)) % 4 }, () => raw('<i aria-hidden="true"></i>'))}</div>${D.oudN > D.oud.length && h`<button class="b o" data-a="merchalles">Alle ${D.oudN} bekijken</button>`}`
@@ -298,12 +300,12 @@ function vraag() {
   const mark = (v) => (!r ? "" : String(v) === String(r.good) ? "good" : String(v) === String(G.mine) ? "bad" : "");
   const say = r && (r.points === 100 ? "Goed" : r.points ? (G.game === "zoom" ? "Goed" : "Net een jaar ernaast") : "Fout");
   const btn = (v, t) => h`<button class="opt ${mark(v)}" data-a="answer" data-id="${v}" ${raw(r ? "disabled" : "")}><span>${t}</span></button>`;
-  return h`<div class="play"><header class="wall"><div class="in"><div class="top"><span class="mut">${G.i + 1} van ${G.qs.length}, ${G.score} punten</span><button class="t" data-a="stopgame">Stoppen</button></div><h1>${GAMES[G.game][0]}</h1></div></header>
+  return h`<div class="play ${G.game === "zoom" ? `zoom ${r ? "heel" : ""}` : ""}"><header class="wall"><div class="in"><div class="top"><span class="mut">${G.i + 1} van ${G.qs.length}, ${G.score} punten</span><button class="t" data-a="stopgame">Stoppen</button></div><h1>${GAMES[G.game][0]}</h1></div></header>
     ${G.game === "jaar" ? h`<img class="big" src="${pic(q.photos[0]).g}" alt="Clubfoto, het jaar moet je raden"><div class="years">${q.opts.map((y) => btn(y, y))}</div>`
-    : G.game === "zoom" ? h`<div class="lens ${r ? "heel" : ""}"><img src="${pic(q.photo).g}" alt="Ingezoomd stukje van een clubgenoot" style="opacity:${r ? 1 : 0}"></div><div class="namen">${S.members.map((m) => btn(m.id, m.name))}</div>`
+    : G.game === "zoom" ? h`<div class="lens" style="--f:url('${pic(q.photo).g}')"><img src="${pic(q.photo).g}" alt="Ingezoomd stukje van een clubgenoot" style="opacity:${r ? 1 : 0}"></div><div class="namen">${S.members.map((m) => btn(m.id, m.name))}</div>`
     : G.game === "eerder" ? h`<div class="duo">${q.photos.map((id, i) => h`<button class="${mark(i)}" data-a="answer" data-id="${i}" ${raw(r ? "disabled" : "")} aria-label="Foto ${i + 1} is ouder"><img src="${pic(id).g}" alt="Foto ${i + 1}">${r && h`<span>${tijd(r.taken[i])}</span>`}</button>`)}</div>`
     : h`<blockquote>${q.text}</blockquote><div class="in opts">${q.opts.map((id) => btn(id, who(id)))}</div>`}
-    <div class="in next" aria-live="polite">${r ? h`<div class="grow"><b>${say}</b><span class="mut">${G.game === "jaar" ? dt(r.taken[0]) : G.game === "zoom" ? `${who(r.good)}${r.taken[0] ? `, ${dt(r.taken[0])}` : ""}` : G.game === "quote" ? who(r.good) + (r.context ? `, ${r.context}` : "") : `${r.points} punten`}</span></div><button class="b" data-a="nextq">${r.done ? "Uitslag" : "Volgende"}</button>` : G.game === "zoom" ? h`<p class="grow mut" id="worth">Nu goed is ${100 - 25 * G.z} punten</p><button class="b o" data-a="zoomout" ${raw(G.z > 2 ? "disabled" : "")}>Zoom uit</button>` : ""}</div></div>`;
+    <div class="in next" aria-live="polite">${r ? h`<div class="grow"><b>${say}</b><span class="mut">${G.game === "jaar" ? dt(r.taken[0]) : G.game === "zoom" ? `Dit is ${who(r.good)}${r.taken[0] ? `, ${dt(r.taken[0])}` : ""}` : G.game === "quote" ? who(r.good) + (r.context ? `, ${r.context}` : "") : `${r.points} punten`}</span></div><button class="b" data-a="nextq">${r.done ? "Uitslag" : "Volgende"}</button>` : G.game === "zoom" ? h`<p class="grow mut" id="worth">Nu goed is ${100 - 25 * G.z} punten</p><button class="b o" data-a="zoomout" ${raw(G.z > 2 ? "disabled" : "")}>Zoom uit</button>` : ""}</div></div>`;
 }
 function uitslag() {
   const max = G.qs.length * 100, i = D.rank.findIndex((r) => r.id === S.me.id);
@@ -600,7 +602,7 @@ const A = {
       <label class="item"><span class="grow"><b>Herken mij op foto's</b></span><input type="checkbox" id="gz" ${g.ik && "checked"}></label>
       ${g.leden.map((m) => h`<div class="item"><span class="grow">${who(m.id)}</span><span class="mut">${!m.aan ? "Uit" : m.bekend ? `Herkend, ${plural(m.app, "foto", "foto's")} erbij gevonden` : m.zelf < g.genoeg ? `Nog ${plural(g.genoeg - m.zelf, "foto", "foto's")} met naam nodig` : "Nog meer foto's nodig, liefst alleen"}</span></div>`)}</div>`}<button class="b o" data-a="logout">Uitloggen op dit apparaat</button>` }, (s) => {
     const t = (f) => async (e) => { e?.preventDefault?.(); try { await f(e); } catch (x) { toast(x.message); } };
-    if ($("#copy", s)) { $("#copy", s).onclick = t(async () => { await navigator.clipboard.writeText($("#inv").value); toast("Link gekopieerd."); }); $("#dates", s).onsubmit = t(async () => { await api("admin", { weekend: $("#d-w").value || null, holiday: $("#d-h").value || null }); toast("Opgeslagen."); go(); }); }
+    if ($("#copy", s)) { $("#copy", s).onclick = t(async () => { await kopieer($("#inv").value); toast("Link gekopieerd."); }); $("#dates", s).onsubmit = t(async () => { await api("admin", { weekend: $("#d-w").value || null, holiday: $("#d-h").value || null }); toast("Opgeslagen."); go(); }); }
     $$("[data-role]", s).forEach((x) => (x.onchange = t(async () => { await api("admin", { id: x.dataset.role, role: x.value }); toast("Rol aangepast."); go(); })));
     $$("[data-reset]", s).forEach((x) => (x.onclick = t(async () => { await api("admin", { resetPin: x.dataset.reset }); toast(`${who(x.dataset.reset)} kiest bij het inloggen een nieuwe pincode.`); })));
     if ($("#gz", s)) $("#gz", s).onchange = t(async () => { const on = $("#gz", s).checked; await api("kies_gezicht_ik", { aan: on }); toast(on ? "De app herkent je weer." : "De app zet je naam niet meer vanzelf bij foto's."); });
@@ -615,7 +617,7 @@ const A = {
       <li>Klik op <b>Opslaan</b>, dan <b>Implementeren</b>, <b>Nieuwe implementatie</b>, type <b>Web-app</b>. Uitvoeren als jijzelf, toegang voor <b>Iedereen</b>. Klik op Implementeren en geef toestemming.</li>
       <li>Kopieer het adres van de web-app en plak het hier.</li></ol>
       <form id="dform"><label>Adres van de web-app<input id="d-url" type="url" required placeholder="https://script.google.com/macros/s/.../exec" value="${i.url}"></label><button class="b">Koppelen en testen</button></form>` }, (s) => {
-      $$("[data-copy]", s).forEach((b) => (b.onclick = async () => { try { await navigator.clipboard.writeText(i[b.dataset.copy]); b.textContent = "Gekopieerd"; } catch { toast("Kopiëren lukte niet."); } }));
+      $$("[data-copy]", s).forEach((b) => (b.onclick = async () => { try { await kopieer(i[b.dataset.copy]); b.textContent = "Gekopieerd"; } catch { toast("Kopiëren lukte niet."); } }));
       $("#dform", s).onsubmit = async (e) => { e.preventDefault(); const b = $("#dform .b", s); b.disabled = true; try { await api("drive_connect", { url: $("#d-url").value }); s.close(); toast("Google Drive is gekoppeld."); go(); } catch (x) { toast(x.message); b.disabled = false; } };
     });
   },
@@ -633,7 +635,7 @@ const A = {
           <li>Vink bij <b>Projectinstellingen</b> aan dat <b>appsscript.json</b> zichtbaar is en vervang de inhoud door dit. <button class="b o" data-copy="manifest">Kopieer manifest</button></li>
           <li>Klik op <b>Opslaan</b>, kies de functie <b>start</b> en klik op <b>Uitvoeren</b>. Geef toestemming. Het script mag je Drive alleen lezen.</li></ol>
           <p>Daarna loopt het vanzelf door, ook als je je laptop dichtklapt. Bij honderden foto's duurt het een paar uur tot een dag. Deel de code met niemand: er zit een sleutel van jou in, die vervalt als alles binnen is.</p>` }, (s2) => {
-          $$("[data-copy]", s2).forEach((c) => (c.onclick = async () => { try { await navigator.clipboard.writeText(i[c.dataset.copy]); c.textContent = "Gekopieerd"; } catch { toast("Kopiëren lukte niet."); } }));
+          $$("[data-copy]", s2).forEach((c) => (c.onclick = async () => { try { await kopieer(i[c.dataset.copy]); c.textContent = "Gekopieerd"; } catch { toast("Kopiëren lukte niet."); } }));
         });
       } catch (x) { toast(x.message); b.disabled = false; }
     };

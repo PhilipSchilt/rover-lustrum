@@ -27,7 +27,7 @@ export function exifDate(buf) {
 }
 const pad = (n) => String(n).padStart(2, "0");
 export const localStamp = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
-export const sha256 = async (buf) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", buf))].map((b) => b.toString(16).padStart(2, "0")).join("");
+export { sha256 } from "./kluis.js";
 
 // Hulpje voor HEIC, pas opgehaald als de browser het zelf niet kan.
 let heic, hn = 0; const hwait = {};
