@@ -68,7 +68,7 @@ async function login(step = {}) {
 }
 
 /* ---------- schermen ---------- */
-const INK = { vandaag: "#ffc1da", fotos: "#ffe35a", polls: "#ff8a4c", merch: "#a9ecc7", weekend: "#a8dcff", spel: "#d5bdff", upload: "#cdf25a", kies: "#ff9f9a" };
+const INK = { vandaag: "#ffc1da", fotos: "#ffe35a", polls: "#ff8a4c", merch: "#a9ecc7", weekend: "#a8dcff", spel: "#0b4a2b", upload: "#cdf25a", kies: "#ff9f9a" };
 const paint = (v) => { document.body.dataset.v = v; $("meta[name=theme-color]").content = INK[v]; };
 const TABS = [["vandaag", "Vandaag"], ["fotos", "Foto's"], ["polls", "Polls"], ["merch", "Merch"], ["weekend", "Weekend"], ["spel", "Spel"], ["upload", "Uploaden"]];
 
@@ -108,7 +108,7 @@ const thumb = () => { const p = next(); return p && h`<img class="thumb" src="${
 const strip = (n = 8) => { const l = Array.from({ length: n }, next).filter(Boolean); return h`<div class="strip">${l.map((p) => shot(p, ""))}${l.length < n && h`<button class="plus" data-a="upload"><b>+</b>Jouw foto hier</button>`}</div>`; };
 // Een gezicht bij een naam: het liefst een foto waar iemand alleen op staat.
 const face = (id) => { const l = pool.filter((p) => p.people.includes(id)).sort((a, b) => a.people.length - b.people.length); return l[0] && h`<img class="face" src="${l[0].s}" alt="">`; };
-const wall = (t, sub, extra) => h`<header class="wall"><div class="in stack"><div><div class="top"><span class="mut">${sub}</span>${extra?.btn}</div><h1>${t}</h1></div>${extra?.under}</div>${extra?.strip}</header>`;
+const wall = (t, sub, extra) => h`<header class="wall"><div class="in stack"><div><div class="top"><span class="mut">${sub}</span>${extra?.btn}</div><h1><span>${t}</span></h1><i class="art"></i></div>${extra?.under}</div><div class="scene" aria-hidden="true"><i></i></div>${extra?.strip}</header>`;
 const framed = (p, id) => h`<div><button class="frame" data-a="open" data-id="${p.id}" data-src="${id}">${img(p, true)}</button><div class="plate"><b>${who(p.uploader)}</b><button class="like" data-a="like" data-id="${p.id}" ${pr(p.liked)}>${p.liked ? "♥" : "♡"} ${p.likes}</button></div></div>`;
 
 const screens = {

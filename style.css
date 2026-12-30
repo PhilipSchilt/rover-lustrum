@@ -99,7 +99,7 @@ dialog{border:0;padding:0;color:var(--ink);background:#fff;max-width:none;max-he
 .face{width:46px;height:46px;object-fit:cover;border-radius:50%;flex:none}
 .idea .blank{aspect-ratio:2}
 /* spelletjes */
-[data-v=spel]{--c:#d5bdff;--k:#4a0f86}
+[data-v=spel]{--c:#cfe6c8;--k:#0b4a2b}
 .game:disabled{cursor:default}.game:disabled::after{content:""}.game:disabled .thumb{filter:grayscale(1)}
 .rank{margin:0;padding:0;list-style:none;display:grid;gap:3px}.rank li{position:relative;display:flex;justify-content:space-between;align-items:center;min-height:48px;padding:0 14px;background:var(--soft);font:800 27px/1 var(--big)}.rank s{position:absolute;inset:0 auto 0 0;background:var(--c)}.rank span,.rank b{position:relative;padding-bottom:4px}.rank .me{color:var(--k)}.rank .me span::after{content:" (jij)"}
 summary{min-height:44px;font-weight:700;color:var(--k);cursor:pointer}details .item small{display:block}
@@ -150,3 +150,42 @@ body:has(.side) main{padding-right:400px}body:has(.side) #toast{right:416px}
 @media(min-width:800px){.kies{height:calc(100dvh - 56px)}body[data-v=kies] main:has(.kies){padding:56px 0 0}.keus{grid-template-columns:repeat(4,1fr)}.kies header select{max-width:340px}}
 @media(pointer:fine){.keus kbd{display:inline-block;margin-left:10px;vertical-align:4px}.k-allebei kbd{background:#ffffff40}}
 a.t{display:inline-flex;align-items:center}
+
+/* thema's: elk scherm een eigen wereld. Tekeningen staan in thema/ */
+.art,.scene{display:none}.wall .in>div:first-child{position:relative}
+/* vandaag en inloggen: zebraprint */
+[data-v=vandaag] .wall,.login{background:#fff url(thema/zebra.svg) 50% 0/300px}
+[data-v=vandaag] .wall .top{background:var(--c);margin-inline:-16px;padding:4px 16px;margin-top:calc(-16px - env(safe-area-inset-top));padding-top:calc(6px + env(safe-area-inset-top));margin-bottom:18px}
+[data-v=vandaag] .wall h1{background:var(--c);width:fit-content;margin:0;padding:.06em .12em .2em}
+[data-v=vandaag] .hang>*{background:var(--c);padding:10px 10px 8px}[data-v=vandaag] .none{border:10px solid var(--c)}
+.login h1{background:var(--c);margin:0;width:fit-content;line-height:.7;padding:.06em .12em .2em}.login form{background:var(--c);padding:20px 16px;margin:0 -16px calc(-28px - env(safe-area-inset-bottom));width:calc(100% + 32px);max-width:none}
+@media(min-width:800px){[data-v=vandaag] .wall,.login{background-size:440px}.login form{margin:0;width:100%;max-width:592px}[data-v=vandaag] .wall .top{margin-inline:0;width:fit-content;gap:40px}}
+/* foto's: het lelijkste busje van Italië */
+[data-v=fotos] .art{display:block;position:absolute;right:-4px;bottom:-19px;width:min(38vw,230px);aspect-ratio:440/306;background:url(thema/busje.svg) 50% 100%/100% 100%}
+[data-v=fotos] .wall h1{padding-block:.42em .26em}[data-v=fotos] .wall .albums{border-top:4px solid var(--ink);padding-top:10px}
+/* polls: ingelijst */
+[data-v=polls] .wall,[data-v=polls] main{background:var(--c) url(thema/behang.svg) 50% 0/60px}[data-v=polls] .wall{background-image:none;background:none}
+[data-v=polls] .poll{background:#fff;border:solid #f0b92d;border-width:34px;border-image:url(thema/lijst.svg) 60 round;padding:20px 14px 16px;margin-block:22px}[data-v=polls] .poll:last-child{border:solid;border-width:34px;border-image:url(thema/lijst.svg) 60 round}
+[data-v=polls] .poll:has(+.full){border:solid;border-width:34px;border-image:url(thema/lijst.svg) 60 round}
+[data-v=polls] .full{margin:22px 0;border:solid;border-width:34px;border-image:url(thema/lijst.svg) 60 round}
+[data-v=polls] .wall h1 span{display:inline-block;background:#fff;border:solid;border-width:26px;border-image:url(thema/lijst.svg) 60 round;padding:.1em .14em .22em;margin:6px 0 0 .04em;font-size:.8em}[data-v=polls] .wall h1{padding:0}
+[data-v=polls] .strip{gap:14px;padding:4px 16px 10px;height:172px}[data-v=polls] .strip button{border:solid;border-width:17px;border-image:url(thema/lijst.svg) 60 round;box-shadow:0 6px 0 #0002;background:#fff}[data-v=polls] .strip img{min-width:70px}
+[data-v=polls] .wall .top>.mut{background:#fff;padding:3px 10px 5px}[data-v=polls] .in>section{background:#fff;padding-inline:16px}
+@media(min-width:800px){[data-v=polls] .strip{height:250px;gap:22px}[data-v=polls] .poll{max-width:860px;margin-inline:auto;padding:28px 26px}[data-v=polls] .full{max-width:860px;margin-inline:auto}}
+/* merch: het lint met bolletjes */
+[data-v=merch] .scene{display:block;height:124px;margin-top:14px;background:url(thema/speldjes.svg) 50% 50%/auto 100% repeat-x}[data-v=merch] .strip{margin-top:12px}
+/* weekend: met de terreinwagen op pad */
+[data-v=weekend] .wall h1{font:400 clamp(30px,9.2vw,86px)/1.05 "Krona One",var(--big);letter-spacing:.05em;text-transform:uppercase;margin:4px 0 0;padding-bottom:0}
+[data-v=weekend] .wall{padding-bottom:0}[data-v=weekend] .scene{display:block;position:relative;height:210px;margin-top:-34px;background:url(thema/heuvels.svg) 34% 100%/auto 210px repeat-x;pointer-events:none}[data-v=weekend] .wall .in{position:relative;z-index:1}
+[data-v=weekend] .scene i{position:absolute;left:max(14px,calc(50% - 560px));bottom:14px;width:262px;aspect-ratio:600/284;background:url(thema/rover.svg) 0 0/100% 100%}[data-v=weekend] .scene::after{content:"";position:absolute;right:max(16px,calc(50% - 300px));bottom:34px;width:70px;aspect-ratio:120/170;background:url(thema/bord.svg) 0 0/100% 100%}
+[data-v=weekend] .strip{margin-top:0}@media(min-width:800px){[data-v=weekend] .scene{height:330px;margin-top:-90px;background-size:auto 330px}[data-v=weekend] .scene i{width:430px;bottom:22px}[data-v=weekend] .scene::after{width:110px;bottom:56px}}
+/* spel: de pub van de wild rovers */
+[data-v=spel] .wall{background:#0b4a2b;color:#f3c95b;position:relative;padding-bottom:0}[data-v=spel] .wall::before{content:"";display:block;height:30px;margin-top:calc(-16px - env(safe-area-inset-top));margin-bottom:8px;padding-top:env(safe-area-inset-top);background:#062a19 url(thema/vlecht.svg) 50% 100%/90px 30px repeat-x}
+[data-v=spel] h1,[data-v=spel] h2,[data-v=spel] .todo b{font-family:"Uncial Antiqua",var(--big);font-weight:400;letter-spacing:0}[data-v=spel] h1{font-size:clamp(64px,19vw,120px);line-height:.95;text-shadow:3px 3px 0 #062a19}[data-v=spel] h2{font-size:32px;line-height:1}[data-v=spel] .todo b{font-size:22px;line-height:1.1}
+[data-v=spel] .play .wall{padding-bottom:10px}[data-v=spel] .play .wall h1{font-size:clamp(38px,11.5vw,70px)}[data-v=spel] .wall .b{background:#f3c95b;color:#062a19}[data-v=spel] .wall .t,[data-v=spel] .wall .b.o{color:#f3c95b}[data-v=spel] .wall .b.o{background:none;box-shadow:inset 0 0 0 2px}
+[data-v=spel] .art{display:block;position:absolute;right:6px;bottom:4px;height:128px;aspect-ratio:100/204;background:url(thema/pint.svg) 0 0/100% 100%}[data-v=spel] .play .art{display:none}
+[data-v=spel] .scene{display:flex;justify-content:center;align-items:center;gap:14px;margin-top:14px;padding:30px 12px 32px;background:url(thema/vlecht.svg) 50% 0/90px 30px repeat-x,url(thema/vlecht.svg) 50% 100%/90px 30px repeat-x,#062a19}[data-v=spel] .play .scene{display:none}
+[data-v=spel] .scene i{order:1;font:400 clamp(24px,7.3vw,58px)/1.5 "Uncial Antiqua",var(--big);white-space:nowrap}[data-v=spel] .scene i::before{content:"The Wild Rovers"}[data-v=spel] .scene::before,[data-v=spel] .scene::after{content:"";width:36px;height:34px;background:url(thema/klaver.svg) 50%/contain no-repeat;flex:none}[data-v=spel] .scene::after{order:2}
+[data-v=spel] .strip{margin-top:0}[data-v=spel] nav.bar a[aria-current]{background:#0b4a2b;color:#f3c95b}[data-v=spel]{background:#fbf6e9}
+/* uploaden: wispo */
+[data-v=upload] .wall{padding-bottom:0!important}[data-v=upload] .scene{display:block;height:300px;margin-top:-16px;background:url(thema/piste.svg) 50% 100%/auto 100% repeat-x;pointer-events:none}[data-v=upload] .wall .in{position:relative;z-index:1}
