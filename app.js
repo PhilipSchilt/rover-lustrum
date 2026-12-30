@@ -359,29 +359,28 @@ screens.dubbel = () => {
     <div class="row"><button class="b" data-a="zelfde" data-x="${a.id}" data-y="${b.id}">Zelfde foto</button><button class="b o" data-a="anders" data-x="${a.id}" data-y="${b.id}">Verschillend</button></div></section>`)}
     <section class="stack">${D.n ? h`<p>Bij "Zelfde foto" houden we de scherpste. Albums, namen, stemmen en de keuze voor het boek blijven bewaard, en het andere bestand wordt niet gewist.</p>` : h`<p>Er zijn geen foto's meer die op elkaar lijken.</p>`}<a class="b o" href="#fotos">Naar de foto's</a></section></div>`;
 };
-screens.club = () => h`${wall("De club", `${S.members.length} man`, { btn: red() && h`<button class="b" data-a="bolmaak">Nieuw bolletje</button>` })}<div class="in"><section>${koppen()}</section>
-  ${soorten(D.bollen, (b) => (b.leden.length ? plural(b.leden.length, "clubgenoot", "clubgenoten") : "Nog niemand") + (!b.plaats && magplaats(b.album) ? ", waar was dit?" : ""))}${red() && !D.bollen.some((b) => b.soort === "bol") && h`<section class="stack"><h2>Nog geen bolletjes</h2><p>Een bolletje is een onderscheiding voor iets dat je in de club hebt gedaan. Geef het een naam, een plaatje en de leden die het hebben.</p><button class="b" data-a="bolmaak">Maak het eerste bolletje</button></section>`}</div>`;
+screens.club = () => h`${wall("De club", `${S.members.length} man`, { btn: h`<button class="b" data-a="bolmaak">Nieuw bolletje</button>` })}<div class="in"><section>${koppen()}</section>
+  ${soorten(D.bollen, (b) => (b.leden.length ? plural(b.leden.length, "clubgenoot", "clubgenoten") : "Nog niemand") + (!b.plaats && magplaats(b.album) ? ", waar was dit?" : ""))}${!D.bollen.some((b) => b.soort === "bol") && h`<section class="stack"><h2>Nog geen bolletjes</h2><p>Een bolletje is een onderscheiding voor iets dat je in de club hebt gedaan. Geef het een naam, een plaatje en de leden die het hebben.</p><button class="b" data-a="bolmaak">Maak het eerste bolletje</button></section>`}</div>`;
 screens.wie = () => {
   S.pwie = D.fotos;
   const m = S.members.find((x) => x.id === D.id); if (!m) return h`${wall("Niemand", "Deze clubgenoot staat er niet")}<div class="in"><section><a class="b" href="#club">Naar de club</a></section></div>`;
   const ik = m.id === S.me.id, l = D.bollen.map((b) => ({ ...b, hij: b.leden.find((x) => x.id === m.id) })).filter((b) => b.hij);
   return h`${wall(m.name, h`<a class="t" href="#club">De hele club</a>`, { btn: ik && h`<button class="t" data-a="settings">Instellingen</button>`, under: h`<div class="pfoto">${ik || adm() ? h`<button data-a="profiel" data-id="${m.id}" aria-label="Profielfoto kiezen">${kop(m.id)}<em>${prof[m.id]?.d ? "Wijzigen" : "Foto kiezen"}</em></button>` : kop(m.id)}</div>${l.length > 0 && h`<div class="bolwolk">${l.map((b) => h`<a href="#bol-${b.id}" title="${bnaam(b)}" aria-label="${bnaam(b)}">${bolrond(b)}</a>`)}</div>`}` })}<div class="in">
-    ${soorten(l, (b) => b.hij.functie || (b.soort === "bol" ? b.uitleg : ""))}${!l.length && h`<section><p>${ik ? "Jij hebt" : `${m.name} heeft`} nog geen bolletjes.</p></section>`}${red() && h`<section><button class="b" data-a="bolgeef" data-id="${m.id}">Bolletje toevoegen</button></section>`}
+    ${soorten(l, (b) => b.hij.functie || (b.soort === "bol" ? b.uitleg : ""))}${!l.length && h`<section><p>${ik ? "Jij hebt" : `${m.name} heeft`} nog geen bolletjes.</p></section>`}${h`<section><button class="b" data-a="bolgeef" data-id="${m.id}">Bolletje toevoegen</button></section>`}
     ${D.fotos.length > 0 && h`<section class="stack"><div class="row sp"><h2>${ik ? "Foto's met jou" : `Foto's met ${m.name}`}</h2>${D.n > D.fotos.length && h`<button class="t" data-a="fotosvan" data-id="${m.id}">Alle ${D.n}</button>`}</div><div class="grid">${D.fotos.map((p) => h`<button class="tile" data-a="open" data-id="${p.id}" data-src="pwie">${img(p)}</button>`)}</div></section>`}</div>`;
 };
 screens.bol = () => {
   const b = D.bollen.find((x) => x.id === doel); if (!b) return h`${wall("Weg", "Dit bolletje bestaat niet meer")}<div class="in"><section><a class="b" href="#club">Naar de club</a></section></div>`;
-  return h`${wall(b.plaats || b.naam, h`<a class="t" href="#club">De hele club</a>`, { btn: red() && h`<button class="t" data-a="bolmaak" data-id="${b.id}">Bewerken</button>`, under: h`<div class="pfoto">${bolrond(b)}</div>${b.plaats && h`<p class="uitl"><b>${b.naam}</b></p>`}${b.uitleg && h`<p class="uitl">${b.uitleg}</p>`}` })}<div class="in"><section class="stack"><h2>${b.soort === "reis" ? "Wie waren erbij" : "Wie hebben het"}</h2>
+  return h`${wall(b.plaats || b.naam, h`<a class="t" href="#club">De hele club</a>`, { btn: b.mag && h`<button class="t" data-a="bolmaak" data-id="${b.id}">Bewerken</button>`, under: h`<div class="pfoto">${bolrond(b)}</div>${b.plaats && h`<p class="uitl"><b>${b.naam}</b></p>`}${b.uitleg && h`<p class="uitl">${b.uitleg}</p>`}` })}<div class="in"><section class="stack"><h2>${b.soort === "reis" ? "Wie waren erbij" : "Wie hebben het"}</h2>
     ${b.leden.length ? h`<div class="bollijst">${b.leden.map((x) => h`<a class="bolrij" href="#wie-${x.id}">${kop(x.id)}<span><b>${who(x.id)}</b>${x.functie && h`<small>${x.functie}</small>`}</span></a>`)}</div>` : h`<p>Nog niemand.</p>`}
-    <div class="row">${b.album && magplaats(b.album) && h`<button class="b" data-a="plaats" data-id="${b.album}">${b.plaats ? "Plaats aanpassen" : "Waar was dit?"}</button>`}${b.album && h`<button class="b o" data-a="bolalbum" data-id="${b.album}">Bekijk de foto's</button>`}${red() && h`<button class="t mut" data-a="bolweg" data-id="${b.id}">Weghalen</button>`}</div></section></div>`;
+    <div class="row">${b.album && magplaats(b.album) && h`<button class="b" data-a="plaats" data-id="${b.album}">${b.plaats ? "Plaats aanpassen" : "Waar was dit?"}</button>`}${b.album && h`<button class="b o" data-a="bolalbum" data-id="${b.album}">Bekijk de foto's</button>`}${b.mag && h`<button class="t mut" data-a="bolweg" data-id="${b.id}">Weghalen</button>`}</div></section></div>`;
 };
 function bolbij(b, id) {
   const t = sheet({ title: bnaam(b), body: h`<form id="bg"><div class="bolvoor">${bolrond(b)}</div><label>Functie van ${who(id)} (mag leeg)<input id="bg-f" maxlength="80" placeholder="Voorzitter"></label><button class="b">Toevoegen</button></form>` });
   $("#bg", t).onsubmit = async (e) => {
     e.preventDefault(); const kn = $("#bg .b", t), functie = $("#bg-f", t).value; kn.disabled = true;
     try {
-      const nu = (await bollen()).find((x) => x.id === b.id); if (!nu) throw new Error("Dit bolletje bestaat niet meer.");
-      await api("kies_bol_zet", { id: nu.id, naam: nu.naam, uitleg: nu.uitleg, soort: nu.soort, kleur1: nu.kleur1, kleur2: nu.kleur2, leden: [...nu.leden.filter((x) => x.id !== id), { id, functie }] });
+      await api("kies_bol_geef", { id: b.id, lid: id, functie });
       t.close(); toast("Toegevoegd."); go();
     } catch (x) { toast(x.message); kn.disabled = false; }
   };
@@ -390,7 +389,7 @@ function bolbij(b, id) {
 function bolblad(c) {
   const s = sheet({ title: c.id ? "Bolletje bewerken" : "Nieuw bolletje", body: h`<form id="bf"><div class="bolvoor" id="bf-v"></div>
     <label>Naam<input id="bf-n" maxlength="80" required value="${c.naam}" placeholder="Barcommissie 2024"></label><label>Uitleg (mag leeg)<input id="bf-u" maxlength="300" value="${c.uitleg}"></label>
-    <label>Wat is het?<select id="bf-s">${opts([["bol", "Bolletje, voor iets dat je hebt gedaan"], ["reis", "Reis of weekend waar je mee was"]], c.soort)}</select></label>
+    <label ${raw(red() ? "" : "hidden")}>Wat is het?<select id="bf-s">${opts([["bol", "Bolletje, voor iets dat je hebt gedaan"], ["reis", "Reis of weekend waar je mee was"]], c.soort)}</select></label>
     <fieldset><legend>Plaatje</legend><div class="chips wrap">${[["een", "1 kleur"], ["twee", "2 kleuren"], ["foto", "Foto"]].map(([k, t]) => h`<button type="button" class="chip" data-pl="${k}">${t}</button>`)}</div><div class="row" id="bf-k"></div></fieldset>
     <fieldset><legend>Wie hebben het?</legend>${S.members.map((m) => { const x = c.leden.find((y) => y.id === m.id); return h`<div class="item wiel"><label><input type="checkbox" data-lid="${m.id}" ${x && raw("checked")}>${m.name}</label><input data-fu="${m.id}" maxlength="80" value="${x?.functie}" placeholder="Functie (mag leeg)" aria-label="Functie van ${m.name}" ${raw(x ? "" : "hidden")}></div>`; })}</fieldset>
     <button class="b">Opslaan</button></form>` }), f = $("#bf", s);
@@ -818,7 +817,7 @@ const A = {
   // Vanaf een profiel: iemand een bestaand bolletje geven, of er een nieuw maken waar die persoon al bij staat
   bolgeef({ id }) {
     const l = D.bollen.filter((b) => !b.leden.some((x) => x.id === id)), groep = (k, t) => { const x = l.filter((b) => b.soort === k); return x.length > 0 && h`<h3>${t}</h3><div class="kiesbol">${x.map((b) => h`<button data-geef="${b.id}">${bolrond(b)}<span>${bnaam(b)}</span></button>`)}</div>`; };
-    const s = sheet({ title: `Bolletje voor ${who(id)}`, body: h`<button class="b" id="bg-n">Nieuw bolletje maken</button>${groep("bol", "Of een bestaand bolletje")}${groep("reis", "Of een reis")}` });
+    const s = sheet({ title: `Bolletje voor ${who(id)}`, body: h`<button class="b" id="bg-n">Nieuw bolletje maken</button>${groep("bol", "Of een bestaand bolletje")}${red() && groep("reis", "Of een reis")}` });
     $("#bg-n", s).onclick = () => bolblad({ naam: "", uitleg: "", soort: "bol", kleur1: "#5b2a86", kleur2: "", leden: [{ id, functie: "" }], pl: "een", terug: id });
     $$("[data-geef]", s).forEach((k) => (k.onclick = () => bolbij(l.find((x) => x.id === k.dataset.geef), id)));
   },
