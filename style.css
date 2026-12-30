@@ -239,3 +239,4 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:6px}legend{font-weight:700
 [data-v=spel] .play.wat .wall h1{font-size:clamp(30px,8.6vw,46px)}.poll a.b{text-decoration:none;justify-self:start}
 @media(max-height:700px){.wat .rl.kort li,.wat .rl.kort:not(.sorteer) li:nth-child(-n+3){min-height:25px;font-size:15px}.wat .opts .opt{min-height:44px;padding-block:4px}}
 @media(min-width:800px){.wat .opts{grid-template-columns:1fr 1fr}}
+.rail .kijk{display:block;width:100%;padding:0;text-align:left;background:none;border:0;color:inherit}.rail .van{padding-top:4px;display:flex;flex-wrap:wrap;gap:0 12px;align-items:center}.rail .van .t{min-height:40px}
