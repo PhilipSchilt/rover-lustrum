@@ -113,6 +113,13 @@ const loaders = {
 };
 let run = 0;
 const regent = () => regen(async () => (await api("kies_stickers")).sleutel, () => view === "merch");
+// Staat er een nieuwere versie online dan die in dit tabblad, dan laadt de pagina zichzelf opnieuw (hooguit één keer per versie).
+async function ververs() {
+  try {
+    const hier = +new URL(import.meta.url).searchParams.get("v"), r = await fetch(`./?nu=${Date.now()}`, { cache: "no-store", signal: AbortSignal.timeout(2500) }), nieuw = +(await r.text()).match(/app\.js\?v=(\d+)/)?.[1];
+    if (!hier || !(nieuw > hier) || sessionStorage.versie === String(nieuw) || $("#up").innerHTML) return false; sessionStorage.versie = nieuw; location.reload(); return true;
+  } catch { return false; }
+}
 // Een scherm dat je al eens zag staat er meteen; intussen halen we het nieuwste op en tekenen we alleen opnieuw als er iets veranderd is.
 let thuis = ""; const eerder = new Map(), nietEerder = ["kies", "upload", "overzicht", "indelen"];
 async function go(v = view) {
@@ -976,6 +983,7 @@ const A = {
   }),
   // 8-bitspellen: elk een eigen bestand in arcade/, pas geladen als je het opent
   async arcade({ id }) {
+    if (await ververs()) return; const nu = await api("kies_arcade_home").catch(() => null); if (nu) D.arcade = nu.spellen; // een tabblad kan dagen openstaan
     const k = D.arcade.find((x) => x.id === id); if (!k) return;
     const { start } = await import(`./arcade/${k.id}.js${new URL(import.meta.url).search}`); let l = D.arcade;
     // een spel met twee rollen heeft een tweede ranglijst, met een punt in de naam: spel.rol
