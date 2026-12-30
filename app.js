@@ -247,6 +247,9 @@ const meldBlok = (w = "als de paklijst open is") => (meldEerstApp() ? h`<p>Wil j
 // Een paklijst gaat een week van tevoren open. Tot die tijd geeft de database hem ook niet vrij.
 const reisdag = (v) => (v === "weekend" ? S.weekend : S.holiday), tasOpen = (v) => { const d = reisdag(v), n = d ? days(d) : -1; return n >= 0 && n <= 7; };
 
+// Grote getallen naast elkaar: het langste getal bepaalt hoe groot ze allemaal kunnen zijn
+const nums = (...l) => h`<div class="nums" style="--n:${Math.max(3, ...l.map(([x]) => String(x).length))}">${l.map(([x, t]) => h`<div><b>${x}</b>${t}</div>`)}</div>`;
+
 const screens = {
   vandaag() {
     const w = S.winners[0], tops = Array.from({ length: 12 }, thumb), vv = D.vak?.polls.filter((q) => q.open && !q.voted).length ?? 0, old = Array.from({ length: 6 }, next).filter(Boolean), order = [...S.day].sort((a, b) => b.likes - a.likes);
@@ -270,7 +273,7 @@ const screens = {
       ${D.vak && !Object.keys(geheim).length && h`<button class="todo" data-a="tab" data-w="vakantie" data-id="voorspel">${tops.shift()}<span><b>Voorspel de vakantie</b><span class="mut">Wat gaat er mis in Nicaragua? Niemand ziet van wie het komt</span></span></button>`}</section>
       ${old.length > 5 && h`<section class="stack"><h2>Weet je nog?</h2><div class="grid mix">${old.map((p) => shot(p, "tile"))}</div></section>`}
       <section class="stack"><div class="row sp"><h2>De club</h2><a class="t" href="#club">Iedereen en alle bolletjes</a></div>${koppen()}</section>
-      <section class="stack"><h2>Het boek tot nu toe</h2><div class="nums"><div><b>${S.total}</b>foto's</div><div><b>${S.total - S.unsorted}</b>gesorteerd</div><div><b>${S.chosen}</b>gekozen</div></div>
+      <section class="stack"><h2>Het boek tot nu toe</h2>${nums([S.total, "foto's"], [S.total - S.unsorted, "gesorteerd"], [S.chosen, "gekozen"])}
       ${S.total > 0 && h`<p class="mut">Grootste leveranciers: ${S.members.filter((m) => m.photos).sort((a, b) => b.photos - a.photos).slice(0, 3).map((m) => `${m.name} (${m.photos})`).join(", ")}</p>`}</section>
       ${w && h`<section class="stack"><h2>Eerder gewonnen</h2><div class="grid">${S.winners.map((p) => h`<button class="tile" data-a="open" data-id="${p.id}" data-src="winners">${img(p)}<em><span>${dt(p.day, { day: "numeric", month: "short" })}</span></em></button>`)}</div></section>`}</div>`;
   },
@@ -484,7 +487,7 @@ screens.overzicht = () => {
   const er = D.leden.filter((x) => x.keer), niet = D.leden.filter((x) => !x.keer), som = (k) => D.leden.reduce((a, x) => a + x[k], 0);
   const doet = (x) => [x.spel && `${plural(x.spel, "spelletje", "spelletjes")} gespeeld`, x.lijst && `${plural(x.lijst, "lijstje", "lijstjes")} ingevuld`, x.hart && `${plural(x.hart, "hartje", "hartjes")} gegeven`, x.bol && `${plural(x.bol, "bolletje", "bolletjes")} gemaakt`, x.merch && plural(x.merch, "merch-idee", "merch-ideeën"), x.gok && "weekend gegokt", x.erop && `staat op ${plural(x.erop, "foto", "foto's")}`].filter(Boolean).join(", ");
   return h`${wall(h`${er.length} van ${D.leden.length}`, h`<a class="t" href="#club">Terug</a>`, { under: h`<p class="uitl">zijn al op de site geweest. Alleen jij ziet deze pagina.</p>` })}<div class="in">
-    <section><div class="nums"><div><b>${som("foto")}</b>foto's geüpload via de site</div><div><b>${D.drive}</b>foto's uit Drive</div><div><b>${som("spel")}</b>spelletjes gespeeld</div></div></section>
+    <section>${nums([som("foto"), "foto's geüpload via de site"], [D.drive, "foto's uit Drive"], [som("spel"), "spelletjes gespeeld"])}</section>
     ${er.length > 0 && h`<section class="stack"><h2>Al geweest</h2><div class="wieer">${er.map((x) => h`<a href="#wie-${x.id}">${kop(x.id)}<span><b>${who(x.id)}</b><small>${x.keer > 1 ? `Laatst ${wanneer(x.laatst)}, ${x.keer} bezoeken. Eerste keer ${wanneer(x.eerst)}.` : `Eén bezoek, ${wanneer(x.laatst)}.`}</small>${doet(x) && h`<small>${doet(x)}</small>`}</span><em><b>${x.foto}</b>${x.foto === 1 ? "foto" : "foto's"}${x.foto > 0 && h`<small>${mb(x.mb)}</small>`}</em></a>`)}</div></section>`}
     ${niet.length > 0 && h`<section class="stack"><h2>Nog niet geweest</h2><p>${niet.map((x) => who(x.id)).join(", ")}</p><div class="row"><button class="b" data-a="settings">Uitnodigingslink pakken</button></div></section>`}</div>`;
 };

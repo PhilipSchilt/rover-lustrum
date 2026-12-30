@@ -43,7 +43,7 @@ nav.bar i{position:absolute;top:4px;right:2px;min-width:20px;height:20px;border-
 @media(min-width:800px){nav.bar{inset:0 0 auto;border:0;border-bottom:2px solid var(--ink);justify-content:center;gap:12px}nav.bar a{flex:none;padding:0 clamp(8px,1.5vw,22px) 3px;font-size:25px}main{padding:56px 0 40px}}
 /* lijstjes met links */
 .todo{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;padding:13px 0;text-align:start;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}.todo:last-child{border:0}.todo b{display:block;font:800 27px/1 var(--big);letter-spacing:-.015em}.todo::after{content:"→";font-size:24px;color:var(--k)}
-.nums{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:12px}.nums b{display:block;font:900 72px/.75 var(--big);letter-spacing:-.04em;padding-bottom:8px;color:var(--k)}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.nums b{display:block;font:900 min(72px,calc((min(100vw,1100px) - 60px)/3/var(--n)/.58))/.75 var(--big);letter-spacing:-.04em;padding-bottom:8px;color:var(--k)}
 /* foto's */
 .chips{display:flex;gap:4px 20px;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding-inline:16px}.chips.wrap{flex-wrap:wrap;gap:8px;margin:0;padding:0}
 .chip{flex:none;min-height:42px;padding:0 15px;border-radius:21px;background:var(--soft);font-weight:500}.chip[aria-pressed=true]{background:var(--k);color:#fff}
