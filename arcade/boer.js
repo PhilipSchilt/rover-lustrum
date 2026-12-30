@@ -1,7 +1,7 @@
 // 8-bitspel: de Franse boer. Twee rollen: schieten vanuit het dakraam, of met zijn drieën wegrennen over de oprijlaan.
 // Tekenfilm: de boer schiet met grof zout, wie geraakt wordt maakt een sprong en blijft met sterretjes liggen.
 // Namen van clubgenoten komen van de app en staan hier niet in.
-import { kast, schoon } from "./kast.js?v=2";
+import { kast, schoon } from "./kast.js?v=3";
 import { doek, vak, ruis, raam, steen, uit, auto, poppen, tekeningen } from "./wereld.js?v=2";
 
 const EIND = 88, OOG = 6, KREET = ["AU!", "MERDE!", "MIJN KONT!", "MAMAN!", "OEI OEI!", "NON!", "AIAIAI!"], TRUI = [{ j: "#e8503f", d: "#b53428" }, { j: "#4fae5a", d: "#37803f" }, { j: "#3f7fe0", d: "#2b5cab" }], HAAR = { bruin: "#6b4327", blond: "#f0cf6a", oranje: "#f07a24", zwart: "#2b2230" };
@@ -34,7 +34,7 @@ function gereedschap() {
 export function start({ naam: vastDrie = "", titel = "De boer", ik = "", lijst = async () => [], klaar = async () => {}, sluit = () => {} } = {}) {
   const drie = (vastDrie.split("|")[0] || "Jean:zwart,Pierre:blond,Gérard:bruin").split(",").map((t) => { const [n, k] = t.split(":"); return { naam: n.replace("*", "").trim(), pech: n.includes("*"), haar: HAAR[k?.trim()] ?? HAAR.bruin }; }), eerst = Math.max(0, drie.findIndex((d) => d.naam === ik));
   const S = gereedschap(), pech = drie.filter((d) => d.pech).map((d) => d.naam), groep = drie.map((d, i) => ({ naam: d.naam, pop: poppen({ ...TRUI[i], h: d.haar }) })); const zinnen = vastDrie.split("|").slice(1).map((t) => [t.slice(0, t.indexOf(":")).trim(), t.slice(t.indexOf(":") + 1).trim()]); let F = null, M = null, rol = ""; // F is de beginscène, M de lopende ronde
-  const K = kast({ titel, wijs: WALS, knop: "DUIK", hud: `<b data-p>0</b><span class="r" data-l></span><span class="g"></span><span data-n></span><span data-m></span>`, stap: (dt) => (F ? stapFilm(dt) : rol === "boer" ? stapBoer(dt) : stapRen(dt)), teken: (g, w, h) => (F ? tekenFilm(g, w, h) : M ? (rol === "boer" ? tekenBoer(g, w, h) : tekenRen(g, w, h)) : decor(g, w, h)), actie: () => (F ? naFilm() : rol === "boer" ? schiet() : duik()), prik: (x, y, s) => { if (F) return s === "neer" && naFilm(); if (rol !== "boer" || !M) return; M.mik = [x, y]; if (s === "neer") schiet(); }, sluit });
+  const K = kast({ titel, wijs: WALS, knop: "DUIK", hud: `<b data-p>0</b><span class="r" data-l></span><span class="g"></span><span data-n></span><span data-m></span>`, stap: (dt) => (F ? stapFilm(dt) : rol === "boer" ? stapBoer(dt) : stapRen(dt)), teken: (g, w, h) => (F ? tekenFilm(g, w, h) : M ? (rol === "boer" ? tekenBoer(g, w, h) : tekenRen(g, w, h)) : decor(g, w, h)), actie: () => (F ? naFilm() : rol === "boer" ? schiet() : duik()), prik: (x, y, s) => { if (F) return s === "neer" && naFilm(); if (rol !== "boer" || !M) return; M.mik = [x, y]; if (s === "neer") schiet(); }, sluit, bijStop: () => (M && !M.af && M.punten > 0 ? klaar({ punten: M.punten, nacht: M.n }, LIJST[rol]) : null) }); // ook wie halverwege stopt, houdt de score
   const { G, $ } = K, zet = (q, t) => { const e = $(q); if (e.textContent !== t) e.textContent = t; };
   const knal = () => { G.ruis(0.45, 0.3, 700); G.toon(140, 0, 0.25, 0.12, "sawtooth", 40); }, au = () => { G.toon(500, 0.02, 0.12, 0.07, "square", 900); G.toon(900, 0.15, 0.3, 0.06, "square", 200); };
   const letters = (g, t, x, y, k = "#ffd75e") => { g.font = '8px "Press Start 2P",monospace'; g.textAlign = "center"; g.fillStyle = "#1a1626"; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.fillText(t, x + a, y + b); g.fillStyle = k; g.fillText(t, x, y); };
@@ -224,7 +224,7 @@ export function start({ naam: vastDrie = "", titel = "De boer", ik = "", lijst =
     K.menu.querySelector("[data-rol]").focus({ preventScroll: true }); vul("boer", "ren");
   }
   function eind(r, t, u) {
-    const { punten, n } = M; K.toon(`<h1>${t}</h1><p>${u}</p><p>Score: ${punten}<br>${r === "boer" ? `Raak: ${M.raak}` : `In de auto: ${M.gered}`}<br>Ronde: ${n}</p><p data-op>Score wordt bewaard...</p><div class="rij"><button class="a8-knop" data-d>OPNIEUW</button><button class="a8-knop o" data-terug>ANDERE ROL</button><button class="a8-knop o" data-weg>STOPPEN</button></div><div data-top></div>`, () => begin(r)); K.menu.querySelector("[data-terug]").onclick = titelscherm; G.boete();
+    const { punten, n } = M; M.af = 1; K.toon(`<h1>${t}</h1><p>${u}</p><p>Score: ${punten}<br>${r === "boer" ? `Raak: ${M.raak}` : `In de auto: ${M.gered}`}<br>Ronde: ${n}</p><p data-op>Score wordt bewaard...</p><div class="rij"><button class="a8-knop" data-d>OPNIEUW</button><button class="a8-knop o" data-terug>ANDERE ROL</button><button class="a8-knop o" data-weg>STOPPEN</button></div><div data-top></div>`, () => begin(r)); K.menu.querySelector("[data-terug]").onclick = titelscherm; G.boete();
     const o = K.menu.querySelector("[data-op]"); klaar({ punten, nacht: n }, LIJST[r]).then((x) => { o.textContent = x?.record ? "Nieuw record!" : x?.beste > punten ? `Je record is ${x.beste}.` : ""; }).catch(() => { o.textContent = "Bewaren lukte niet. Heb je verbinding?"; }).finally(() => vul(r));
   }
   K.start(); titelscherm();

@@ -1,6 +1,6 @@
 // 8-bitspel: van de sociëteit naar de flat, onderweg zo veel mogelijk bosjes, zonder handhaving.
 // start({ naam, titel, lijst, klaar, sluit }): naam en ranglijst komen van de app, hier staat geen clubgenoot in.
-import { CSS, geluid } from "./kast.js?v=2";
+import { CSS, geluid } from "./kast.js?v=3";
 import { T, W, H, START, DEUR, plattegrond, dicht, achtergrond, gloed, tekeningen } from "./wereld.js?v=2";
 
 const NACHT = 130, POEP = 1.25, MIN = 3, ZICHT = 5.2, HOEK = 0.62, RAND = 0.3;
