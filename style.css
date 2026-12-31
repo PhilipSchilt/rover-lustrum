@@ -1,4 +1,5 @@
 /* Elk scherm heeft een eigen kleurenduo: --c is het vlak, --k de inkt erop. */
+@font-face{font-family:"Darker Grotesque";font-weight:800 900;font-display:swap;src:url(fonts/darker.woff2) format("woff2")}@font-face{font-family:"Familjen Grotesk";font-weight:400 700;font-display:swap;src:url(fonts/familjen.woff2) format("woff2")}@font-face{font-family:"Krona One";font-weight:400;font-display:swap;src:url(fonts/krona.woff2) format("woff2")}@font-face{font-family:"Uncial Antiqua";font-weight:400;font-display:swap;src:url(fonts/uncial.woff2) format("woff2")}
 :root{color-scheme:light;--c:#fff;--k:#17130f;--ink:#17130f;--mut:#645d56;--line:#17130f22;--soft:#f3f0eb;--big:"Darker Grotesque","Arial Narrow",sans-serif}
 [data-v=fotos]{--c:#ffe35a;--k:#b3100b}[data-v=polls]{--c:#ff8a4c;--k:#2e0d36}[data-v=merch]{--c:#a9ecc7;--k:#0c4230}[data-v=weekend]{--c:#a8dcff;--k:#12297f}[data-v=vakantie]{--c:#35c8c4;--k:#0a2f45}
 *{box-sizing:border-box;min-width:0}
@@ -296,3 +297,4 @@ a.b{display:inline-flex;align-items:center;justify-content:center;text-decoratio
 .tasdicht .klok{margin:0}.tasdicht .klok span b{font-size:clamp(44px,14vw,72px)}
 .rail .los img{object-fit:contain;padding:9%;filter:drop-shadow(0 5px 7px #0004)}.stickergroot img{display:block;width:100%;max-height:60dvh;object-fit:contain;background:#a9ecc7;padding:24px}
 [data-v=gok]{--c:#ffe35a;--k:#b3100b}.gokgroep .grid{grid-auto-flow:row}.gokgroep .tile[aria-pressed=false] img{opacity:.3;filter:grayscale(1)}.gokgroep .tile[aria-pressed=true]::after{inset:auto 6px 6px auto;width:28px;height:28px;border-radius:50%;background:#b3100b;font-size:17px}.gokvraag{gap:10px;padding:14px;background:#ffe35a;color:#1b1310}.gokvraag p{margin:0}
+.naast{flex-wrap:nowrap;flex:none}

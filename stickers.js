@@ -26,9 +26,10 @@ export async function regen(sleutel, nog) {
   const x = c.getContext("2d"), n = rustig ? 24 : Math.round(Math.min(170, 60 + W / 11)), basis = Math.min(150, 84 + W / 24), R = Math.random;
   // Overal evenveel: elke sticker krijgt een eigen strook van het scherm en een eigen beurt.
   const l = Array.from({ length: n }, (_, i) => { const m = basis * (0.62 + R() * 0.7); return { s: sprites[i % sprites.length], m, x: (((i * 0.618) % 1) + (R() - 0.5) * 0.08) * W, t0: (i / n) * 2600 + R() * 250, v: (0.3 + R() * 0.22) * Math.max(1, H / 850), a: (R() - 0.5) * 1.6, w: (R() - 0.5) * 0.0028, z: 12 + R() * 26, f: R() * 6.28, y: R() * H }; }).sort((a, b) => a.m - b.m);
-  let af, start; bezig = () => { cancelAnimationFrame(af); c.remove(); };
+  let af, start, vorig = 0, traag = 0; bezig = () => { cancelAnimationFrame(af); c.remove(); };
+  // haalt het toestel het niet, dan vallen er minder
   const teken = (nu) => {
-    start ??= nu; const t = nu - start; let over = false; x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, W, H);
+    start ??= nu; const t = nu - start; if (vorig && nu - vorig > 45 && ++traag === 6) { traag = 0; for (let i = l.length; i--;) if (l[i].t0 > t && i % 2) l.splice(i, 1); } vorig = nu; let over = false; x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, W, H);
     for (const p of l) {
       const d = t - p.t0; if (!rustig && d < 0) { over = true; continue; }
       const y = rustig ? p.y : -p.m + d * p.v + d * d * 0.00006; if (!rustig && y > H + p.m) continue; over = true;

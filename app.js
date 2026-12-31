@@ -1,4 +1,4 @@
-import { mimeOf, exif, localStamp, sha256, previews, put } from "./photo.js?v=50"; import { vingerVan } from "./vinger.js";
+import { mimeOf, exif, localStamp, sha256, previews, put } from "./photo.js"; import { vingerVan } from "./vinger.js";
 import { kopieer } from "./kluis.js"; import { gifje } from "./gif.js";
 import { readDrop, readInput, readHandle, isPhoto, keyOf, Rij } from "./bestanden.js";
 import { importScript, importManifest } from "./importeer.js";
@@ -23,11 +23,19 @@ const wide = () => matchMedia("(min-width:1000px) and (pointer:fine)").matches; 
 let tt; const toast = (m) => { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("on"), 3800); };
 const mapnaam = (n) => n.replace(/^Clubvakanties (?=20\d\d$)/, "Clubvakantie ").replace(/^Clubweekenden (?=20\d\d$)/, "Clubweekend ");
 const magplaats = (id) => { const a = S.albums.find((x) => x.id === id); return !!a && /^(Clubvakanties|Clubweekenden) 20\d\d$|^Wintersport \d+$/.test(a.map) && (a.map.startsWith("Clubweek") || red()); };
+// Vragen die tegelijk komen gaan samen in één keer op en neer. Als gewone tekst, dan hoeft de browser niet eerst toestemming te vragen.
+let rij = null;
+const zend = async (o) => (await fetch(window.LUSTRUM_API, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ ...o, token }) })).json();
+const samen = async (l) => { try { const r = l.length > 1 ? await zend({ batch: l.map(({ action, p }) => ({ action, p })) }) : await zend(l[0].q); l.forEach((x, i) => x.ok(l.length > 1 ? r.batch?.[i] ?? r : r)); } catch (e) { l.forEach((x) => x.no(e)); } };
+const stuur = (action, p) => (/^(photo_(?!s$)|join|drive_)/.test(action) ? zend({ action, p }) : new Promise((ok, no) => {
+  if (!rij) { rij = []; queueMicrotask(() => { const l = rij; rij = null; for (let i = 0; i < l.length; i += 12) samen(l.slice(i, i + 12)); }); }
+  rij.push({ action, p, q: { action, p }, ok, no });
+}));
 async function api(action, p = {}) {
   let r;
-  try { r = await (await fetch(window.LUSTRUM_API, { method: "POST", headers: { "Content-Type": "application/json", "X-Lustrum-Token": token }, body: JSON.stringify({ action, p }) })).json(); }
+  try { r = await stuur(action, p); }
   catch { throw Object.assign(new Error("Geen verbinding. Probeer het zo nog eens."), { net: true }); }
-  if (r.auth === false) { token = ""; store.set("token", ""); eerder.clear(); $("#viewer").close(); $("#sheet").close(); login(); }
+  if (r.auth === false) { token = ""; store.set("token", ""); store.set("start", null); eerder.clear(); $("#viewer").close(); $("#sheet").close(); login(); }
   if (r.error) throw new Error(r.error.replace("Deze poll", "Dit lijstje"));
   // a.map is de naam van de map in Drive; op het scherm staat de plaats voorop, met wat het was en het jaar erbij
   if (action === "home") for (const a of r.albums) { a.map = a.name; a.soort = mapnaam(a.name); a.name = a.plaats ? `${a.plaats}, ${a.soort[0].toLowerCase()}${a.soort.slice(1)}` : a.soort; }
@@ -35,9 +43,10 @@ async function api(action, p = {}) {
 }
 
 // Fotolinks zijn een week geldig. We hergebruiken ze, zodat de telefoon foto's niet steeds opnieuw ophaalt.
-let links = store.get("links", {});
-const fresh = (p) => { if (!p) return p; const c = links[p.id]; if (c && Date.now() - c.t < 5 * 864e5) { p.s = c.s; p.g = c.g; } else if (p.s && p.g) links[p.id] = { s: p.s, g: p.g, t: Date.now() }; return p; };
-const keep = () => { const e = Object.entries(links); if (e.length > 2500) links = Object.fromEntries(e.sort((a, b) => b[1].t - a[1].t).slice(0, 2000)); store.set("links", links); };
+let links = store.get("links", {}), nieuwlink = false;
+const rustig = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 3000 }) : setTimeout(f, 300));
+const fresh = (p) => { if (!p) return p; const c = links[p.id]; if (c && Date.now() - c.t < 5 * 864e5) { p.s = c.s; p.g = c.g; } else if (p.s && p.g) { links[p.id] = { s: p.s, g: p.g, t: Date.now() }; nieuwlink = true; } return p; };
+const keep = () => nieuwlink && rustig(bewaarlinks), bewaarlinks = () => { if (!nieuwlink || !token) return; nieuwlink = false; const e = Object.entries(links); if (e.length > 2500) links = Object.fromEntries(e.sort((a, b) => b[1].t - a[1].t).slice(0, 2000)); store.set("links", links); };
 
 const who = (id) => S.members.find((m) => m.id === id)?.name || "Iemand";
 const red = () => S.me.role !== "lid", adm = () => S.me.role === "beheer";
@@ -130,33 +139,40 @@ async function go(v = view) {
   const n = ++run, plaats = v + doel, ander = plaats !== vorig, moved = v !== view; view = v; vorig = plaats; if (moved) v === "merch" ? regent() : droog();
   const boven = () => { if (ander) { scrollTo(0, 0); if (v === "club" && doel) $("#rest")?.scrollIntoView(); } };
   const was = ander && S && !nietEerder.includes(v) && (v !== "fotos" || P.photos.length) ? eerder.get(plaats) : null;
+  const pl = pool.length ? null : api("kies_pool").catch(() => null);
   if (was) { D = was.d; draw(); boven(); } else if (moved && S) $$("nav.bar a").forEach((a) => a.classList.contains("n-" + v) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   try {
     const [s, d] = await Promise.all([api("home"), loaders[v](), profielen().catch(() => {})]); if (n !== run) return;
     [...s.day, ...s.winners].forEach(fresh); keep();
     const sj = JSON.stringify(s), j = JSON.stringify([d, v === "fotos" && P, profv, ["vandaag", "fotos"].includes(v) && GOK]), zelfde = was?.j === j && sj === thuis; eerder.set(plaats, { d: zelfde ? D : d, j });
     if (!zelfde) { S = s; thuis = sj; D = d; } // is er niets veranderd, dan blijft staan wat er staat
-    const vul = fill().catch(() => {}); if (!pool.length) await vul; if (n !== run || zelfde) return; draw(); if (!was) boven();
+    const vul = fill(pl).catch(() => {}); if (!pool.length) await vul; if (v === "vandaag") vul.then(() => rustig(bewaarstart)); if (n !== run || zelfde) return; draw(); if (!was) boven();
   }
   catch (e) { if (!token) return; if (S) toast(e.message); else $("#app").innerHTML = h`<div class="wait"><p>${e.message}</p><button class="b" data-a="reload">Opnieuw</button></div>`.raw; }
+}
+// Vandaag bewaren we op dit toestel, dan staat het er de volgende keer meteen. Daarna komt het nieuwste erbij. Uitloggen wist het.
+function bewaarstart() { const e = eerder.get("vandaag"); if (!token || !S || !e || !thuis) return; const l = Array.from({ length: Math.min(40, pool.length) }, (_, i) => pool[(at + used + extra + i) % pool.length]); store.set("start", { t: Date.now(), s: thuis, j: e.j, pool: l, gok: GOK }); }
+function snelstart() {
+  const x = store.get("start", null); if (!x?.s || !x.pool || Date.now() - x.t > 4 * 864e5) return;
+  try { S = JSON.parse(x.s); thuis = x.s; GOK = x.gok ?? {}; pool = x.pool; startpool = pool.length > 0; at = 0; eerder.set("vandaag", { d: JSON.parse(x.j)[0], j: x.j }); } catch { S = null; thuis = ""; pool = []; startpool = false; }
 }
 function draw() {
   paint(view); deal(); const a = document.activeElement, key = a?.dataset?.a && `[data-a="${a.dataset.a}"]` + (a.dataset.id ? `[data-id="${a.dataset.id}"]` : "");
   // Wat iemand aan het typen is, blijft staan als het scherm ververst.
   const typed = $$("main form input, main form textarea, main form select").filter((x) => x.id && (x.tagName === "SELECT" ? !x.options[x.selectedIndex]?.defaultSelected : x.value !== x.defaultValue)).map((x) => [x.id, x.value]);
-  $("#app").innerHTML = h`<main>${screens[view]()}</main><nav class="bar" aria-label="Onderdelen">${TABS.map(([k, t]) => h`<a href="#${k}" class="n-${k}" ${raw(k === view || (k === "fotos" && ["kies", "indelen", "gok"].includes(view)) || (k === "club" && ["wie", "bol", "overzicht"].includes(view)) ? 'aria-current="page"' : "")}>${t}${k === "polls" && S.openPolls > 0 && h`<i aria-label="${S.openPolls} open">${S.openPolls}</i>`}</a>`)}</nav>${picked && view === "fotos" && selbar()}`.raw;
+  $("#app").innerHTML = h`<main>${screens[view]()}</main><nav class="bar" aria-label="Onderdelen">${TABS.map(([k, t]) => h`<a href="#${k}" class="n-${k}" ${raw(k === view || (k === "fotos" && ["kies", "indelen", "gok", "dubbel"].includes(view)) || (k === "club" && ["wie", "bol", "overzicht"].includes(view)) ? 'aria-current="page"' : "")}>${t}${k === "polls" && S.openPolls > 0 && h`<i aria-label="${S.openPolls} open">${S.openPolls}</i>`}</a>`)}</nav>${picked && view === "fotos" && selbar()}`.raw;
   tik(); if (G && view === "spel") lens();
   for (const [id, v] of typed) { const x = document.getElementById(id); if (x) x.value = v; }
   if (key || a?.id) (key ? $(key) : document.getElementById(a.id))?.focus({ preventScroll: true });
 }
 // Clubfoto's door de hele app. Elk bezoek aan een scherm gaat verder waar het vorige ophield, dus steeds andere,
 // en nooit twee keer dezelfde op één scherm. Terwijl je kijkt wisselt er rustig telkens eentje (zie wissel).
-let pool = [], poolKey = "", at = Math.floor(Math.random() * 1e6), used = 0, extra = 0, plek = ""; const ruil = new Map();
-async function fill() {
+let pool = [], poolKey = "", at = Math.floor(Math.random() * 1e6), used = 0, extra = 0, plek = "", startpool = false; const ruil = new Map();
+async function fill(al) {
   const k = `${S.total}/${S.today}/${kiesN}`; if (k === poolKey) return;
-  const r = await api("kies_pool"); pool = r.photos.map(fresh).filter((p) => p.s); poolKey = k;
+  const r = (await al) ?? await api("kies_pool"), eerst = new Map(startpool ? pool.map((p, i) => [p.id, i]) : []); pool = r.photos.map(fresh).filter((p) => p.s); poolKey = k; startpool = false;
   const n = (p) => [...(p.id + S.today)].reduce((a, c) => (a * 31 + c.charCodeAt()) >>> 0, 7);
-  pool.sort((a, b) => n(a) - n(b));
+  pool.sort((a, b) => (eerst.get(a.id) ?? 1e9) - (eerst.get(b.id) ?? 1e9) || n(a) - n(b)); keep();
 }
 const deal = () => { const k = [view, doel, sub[view]].join(); S.pool = pool; if (k !== plek) { at += used + extra; extra = 0; ruil.clear(); plek = k; } used = 0; };
 const next = () => { if (used >= pool.length) return null; const p = pool[(at + used++) % pool.length]; return ruil.get(p) ?? p; };
@@ -190,7 +206,7 @@ const kop = (id, cls = "") => (prof[id]?.d ? h`<img class="face ${cls}" src="${p
 const face = (id) => { if (prof[id]?.d) return kop(id); const l = pool.filter((p) => p.people.includes(id)).sort((a, b) => a.people.length - b.people.length); return l[0] && h`<img class="face" src="${l[0].s}" alt="">`; };
 const wall = (t, sub, extra) => h`<header class="wall"><div class="in stack"><div><div class="top"><span class="mut">${sub}</span>${extra?.btn}</div><h1><span>${t}</span></h1><i class="art"></i></div>${extra?.under}</div><div class="scene" aria-hidden="true"><i></i></div>${extra?.strip}</header>`;
 const opsom = (l) => l.map((x, i) => h`${i ? (i === l.length - 1 ? " en " : ", ") : ""}${x}`);
-const framed = (p, id) => h`<div><button class="frame" data-a="open" data-id="${p.id}" data-src="${id}">${img(p, true)}</button><div class="plate"><div>${p.people.length ? h`<b class="${p.people.length > 3 ? "veel" : ""}">${opsom(p.people.map((x) => h`<a href="#wie-${x}">${who(x)}</a>`))}</b>` : h`<button class="t" data-a="open" data-id="${p.id}" data-src="${id}">Wie staat erop?</button>`}<small>Geüpload door ${who(p.uploader)}</small></div><button class="like" data-a="like" data-id="${p.id}" ${pr(p.liked)}>${p.liked ? "♥" : "♡"} ${p.likes}</button></div></div>`;
+const framed = (p, id) => h`<div><button class="frame" data-a="open" data-id="${p.id}" data-src="${id}">${raw(img(p, true).raw.replace('loading="lazy"', 'fetchpriority="high"'))}</button><div class="plate"><div>${p.people.length ? h`<b class="${p.people.length > 3 ? "veel" : ""}">${opsom(p.people.map((x) => h`<a href="#wie-${x}">${who(x)}</a>`))}</b>` : h`<button class="t" data-a="open" data-id="${p.id}" data-src="${id}">Wie staat erop?</button>`}<small>Geüpload door ${who(p.uploader)}</small></div><button class="like" data-a="like" data-id="${p.id}" ${pr(p.liked)}>${p.liked ? "♥" : "♡"} ${p.likes}</button></div></div>`;
 
 /* ---------- de site als app op het beginscherm ---------- */
 const UA = navigator.userAgent, ANDROID = /Android/.test(UA), IPHONE = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
@@ -285,7 +301,7 @@ const screens = {
   fotos() {
     const n = Object.entries(F).filter(([k, v]) => v && k !== "sort").length;
     const on = (k) => raw(F[k] && k !== "sort" ? 'class="on"' : "");
-    return h`${wall("Foto's", `${S.total} stuks, ${S.unsorted} zonder album`, { btn: h`<span class="row">${red() && h`<a class="t" href="#kies">Kiezen</a>`}<button class="b" data-a="upload">Uploaden</button></span>`,
+    return h`${wall("Foto's", `${S.total} stuks${S.unsorted ? `, ${S.unsorted} zonder album` : ""}`, { btn: h`<span class="row naast">${red() && h`<a class="t" href="#kies">Kiezen</a>`}<button class="b" data-a="upload">Uploaden</button></span>`,
       under: h`<div class="chips albums">${[["", "Alles", S.total], ["geen", "Zonder album", S.unsorted], ...S.albums.map((a) => [a.id, a.name, a.n])].map(([k, t, c]) => h`<button class="chip" data-a="album" data-id="${k || "alles"}" ${pr(F.album === k)}>${t}<sup>${c}</sup></button>`)}</div>` })}
     <div class="in">${!picked && gokN() > 0 && h`<section class="todos wieknop"><button class="todo" data-a="gok"><span><b>Bij welk evenement?</b><span class="mut">Van ${plural(gokN(), "foto", "foto's")} zonder album hebben we een vermoeden</span></span></button></section>`}${D.naamloos > 0 && !picked && h`<section class="todos wieknop"><button class="todo" data-a="indelen"><span><b>Wie staat hierop?</b><span class="mut">Help mee: bij ${plural(D.naamloos, "foto", "foto's")}${F.album ? " hier" : ""} staan nog geen namen</span></span></button></section>`}<section class="stack" style="padding-top:14px">
       <div class="filters"><select id="f-person" aria-label="Wie staat erop" ${on("person")}>${opts([["", "Wie staat erop"], ...S.members.map((m) => [m.id, "Met " + m.name])], F.person)}</select>
@@ -787,7 +803,7 @@ const duur = (s) => (s < 90 ? "nog ongeveer een minuut" : s < 5400 ? `nog ongeve
 screens.upload = () => {
   const l = D.left, busy = Q.items.some((x) => ["wacht", "bezig"].includes(x.st)), n = stage.reduce((a, g) => a + g.items.length, 0), size = stage.reduce((a, g) => a + g.items.reduce((b, x) => b + x.file.size, 0), 0);
   const list = [["", "Later sorteren"], ...S.albums.map((a) => [a.id, a.name])];
-  return h`${wall("Sleep je foto's hierheen", "Losse foto's of hele mappen, zoveel als je wilt", { under: h`<div class="row"><button class="b" data-a="files">Kies foto's</button><button class="b o" data-a="folder">Kies een map</button></div>` })}<div class="in">
+  return h`${wall(wide() ? "Sleep je foto's hierheen" : "Gooi je foto's erin", wide() ? "Losse foto's of hele mappen, zoveel als je wilt" : "Zoveel als je wilt", { under: h`<div class="row"><button class="b" data-a="files">Kies foto's</button><button class="b o" data-a="folder">Kies een map</button></div>` })}<div class="in">
     ${!S.drive && h`<section><h2>Nog even wachten</h2><p>${adm() ? "Koppel eerst je Google Drive, daar komen de foto's in." : "De beheerder moet eerst Google Drive koppelen. Tot die tijd kan er niets binnenkomen."}</p>${adm() && h`<button class="t" data-a="drive">Google Drive koppelen</button>`}</section>`}
     ${!busy && !stage.length && l.todo > 0 && h`<section class="stack"><h2>Je was nog niet klaar</h2><p>Vorige keer bleven er ${plural(l.todo, "foto", "foto's")} liggen. ${l.roots.length ? "Klik op verder, dan gaan we door waar je was." : "Sleep dezelfde foto's of map er nog een keer in. Wat al binnen is, slaan we over."}</p><div class="row">${l.roots.length > 0 && h`<button class="b" data-a="resume">Verder uploaden</button>`}<button class="t" data-a="forget">Laat maar zitten</button></div></section>`}
     ${reading > 0 && h`<section><h2>Mappen bekijken</h2></section>`}
@@ -1081,7 +1097,7 @@ const A = {
   async nextq() { G.i++; G.z = 0; G.res = null; if (G.i < G.qs.length) draw(); else await go(); scrollTo(0, 0); },
   async stopgame() { G = null; await go(); scrollTo(0, 0); },
   async quotehide({ id }) { if (await sure("Quote weghalen?", "Hij verdwijnt uit het spel.", "Weghalen")) { await api("spel_quote_hide", { id }); go(); } },
-  async logout() { G = null; await meldAf(); await api("logout").catch(() => {}); token = ""; store.set("token", ""); links = {}; store.set("links", {}); prof = {}; store.set("profiel", {}); bolbeeld = {}; store.set("bollen", {}); gifweg(); wis(); for (const k in STICK) delete STICK[k]; eerder.clear(); $("#sheet").close(); login(); },
+  async logout() { G = null; store.set("start", null); await meldAf(); await api("logout").catch(() => {}); token = ""; store.set("token", ""); links = {}; nieuwlink = false; store.set("links", {}); pool = []; poolKey = ""; thuis = ""; GOK = {}; prof = {}; store.set("profiel", {}); bolbeeld = {}; store.set("bollen", {}); gifweg(); wis(); for (const k in STICK) delete STICK[k]; eerder.clear(); $("#sheet").close(); login(); },
 };
 addEventListener("click", async (e) => {
   const b = e.target.closest("[data-a]"); if (!b || b.dataset.busy) return;
@@ -1110,4 +1126,6 @@ let sortNext = false; const route = () => { const [, v, id] = location.hash.matc
 addEventListener("click", (e) => { if (view === "merch" && e.target.closest("a.n-merch")) regent(); });
 addEventListener("hashchange", () => { if (!token || location.hash.startsWith("#code=")) return token ? null : login(); if (view === "kies" && K.out.length) kiesOpslaan(); else if (vernieuw()) return; picked = sortNext ? new Set() : null; hot = null; sortNext = false; go(route()); });
 const start = async () => { await go(route()); if (S) meldBij(); };
+if (token && route() === "vandaag" && !location.hash.startsWith("#code=")) snelstart();
 token ? start() : login();
+addEventListener("load", () => setTimeout(() => navigator.serviceWorker?.register("sw.js").catch(() => {}), 2000));
