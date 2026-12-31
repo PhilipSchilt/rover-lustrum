@@ -121,9 +121,8 @@ blockquote{margin:0;padding:34px 16px;font:900 46px/.9 var(--big);letter-spacing
 .namen{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding-top:3px}.namen .opt{min-height:44px;padding:4px 8px;justify-content:center;font-size:17px}@media(min-width:700px){.namen{grid-template-columns:repeat(6,1fr)}}
 @media(max-height:760px){.lens{height:29dvh}.namen{grid-template-columns:repeat(4,1fr)}.namen .opt{min-height:40px;font-size:15px;padding-inline:2px}}
 /* uploaden en sorteren op een computer */
-[data-v=upload]{--c:#cdf25a;--k:#24400a}
 nav.bar .n-upload{display:none}@media(min-width:1000px) and (pointer:fine){nav.bar .n-upload{display:grid}}
-[data-v=upload] .wall{padding-block:34px 40px}[data-v=upload] .wall h1{max-width:9em}[data-v=upload] .wall .top{margin-bottom:8px}[data-v=upload] .wall .b.o{background:#fff}
+[data-v=upload] .wall .b.o{background:#fff}[data-v=upload] .wall .b{border:5px solid var(--ink);min-height:60px}
 [data-v=upload] h2+p{margin-top:-6px}.groups{border-top:1px solid var(--line)}
 .group{display:flex;align-items:center;gap:16px;min-height:84px;padding:9px 0;border-bottom:1px solid var(--line)}.group b{display:block;font:800 27px/1 var(--big);letter-spacing:-.015em}.group select{width:290px!important;flex:none}span.thumb{background:var(--c)}
 .big-b{min-height:62px;border-radius:31px;padding-inline:32px;font-size:20px}.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:32px}.cols p{padding-top:6px}@media(max-width:800px){.cols{grid-template-columns:1fr}.group{flex-wrap:wrap}}
@@ -154,15 +153,15 @@ a.t{display:inline-flex;align-items:center}
 /* thema's: elk scherm een eigen wereld. Tekeningen staan in thema/ */
 .art,.scene{display:none}.wall .in>div:first-child{position:relative}
 /* vandaag en inloggen: zebraprint */
-[data-v=vandaag] .wall,.login{background:#fff url(thema/zebra.svg) 50% 0/300px}
-[data-v=vandaag] .wall .top{background:var(--c);margin-inline:-16px;padding:4px 16px;margin-top:calc(-16px - env(safe-area-inset-top));padding-top:calc(6px + env(safe-area-inset-top));margin-bottom:18px}
-[data-v=vandaag] .wall h1{background:var(--c);width:fit-content;margin:0;padding:.06em .12em .2em}
-[data-v=vandaag] .hang>*{background:var(--c);padding:10px 10px 8px}[data-v=vandaag] .none{border:10px solid var(--c)}
+:is([data-v=vandaag],[data-v=upload]) .wall,.login{background:#fff url(thema/zebra.svg) 50% 0/300px}
+:is([data-v=vandaag],[data-v=upload]) .wall .top{background:var(--c);margin-inline:-16px;padding:4px 16px;margin-top:calc(-16px - env(safe-area-inset-top));padding-top:calc(6px + env(safe-area-inset-top));margin-bottom:18px}
+:is([data-v=vandaag],[data-v=upload]) .wall h1{background:var(--c);width:fit-content;margin:0;padding:.06em .12em .2em}
+:is([data-v=vandaag],[data-v=upload]) .hang>*{background:var(--c);padding:10px 10px 8px}:is([data-v=vandaag],[data-v=upload]) .none{border:10px solid var(--c)}
 .login h1{background:var(--c);margin:0;width:fit-content;line-height:.7;padding:.06em .12em .2em}.login form{background:var(--c);padding:20px 16px;margin:0 -16px calc(-28px - env(safe-area-inset-bottom));width:calc(100% + 32px);max-width:none}
-@media(min-width:800px){[data-v=vandaag] .wall,.login{background-size:440px}.login form{margin:0;width:100%;max-width:592px}[data-v=vandaag] .wall .top{margin-inline:0;width:fit-content;gap:40px}}
-[data-v=vandaag] .wall h1,.login h1,[data-v=vandaag] .hang>*,.login form,[data-v=vandaag] .none{border:5px solid var(--ink)}[data-v=vandaag] .wall .top{border-bottom:5px solid var(--ink)}[data-v=vandaag] nav.bar a[aria-current]{background:var(--ink);color:#fff}.login .chip{box-shadow:inset 0 0 0 2px var(--ink)}.login form{border-width:5px 0 0}
-[data-v=vandaag] section+section{border:0}[data-v=vandaag] section+section::before,[data-v=vandaag] section:last-child::after{content:"";display:block;height:44px;margin:-34px -16px 30px;background:url(thema/zebra.svg) 50% 30%/210px}[data-v=vandaag] section:last-child::after{margin:34px -16px -34px}[data-v=vandaag] .up{border:5px solid var(--ink)}
-@media(min-width:800px){[data-v=vandaag] .wall .top{border:5px solid var(--ink);border-top:0}.login form{border-width:5px}}
+@media(min-width:800px){:is([data-v=vandaag],[data-v=upload]) .wall,.login{background-size:440px}.login form{margin:0;width:100%;max-width:592px}:is([data-v=vandaag],[data-v=upload]) .wall .top{margin-inline:0;width:fit-content;gap:40px}}
+:is([data-v=vandaag],[data-v=upload]) .wall h1,.login h1,:is([data-v=vandaag],[data-v=upload]) .hang>*,.login form,:is([data-v=vandaag],[data-v=upload]) .none{border:5px solid var(--ink)}:is([data-v=vandaag],[data-v=upload]) .wall .top{border-bottom:5px solid var(--ink)}:is([data-v=vandaag],[data-v=upload]) nav.bar a[aria-current]{background:var(--ink);color:#fff}.login .chip{box-shadow:inset 0 0 0 2px var(--ink)}.login form{border-width:5px 0 0}
+:is([data-v=vandaag],[data-v=upload]) section+section{border:0}:is([data-v=vandaag],[data-v=upload]) section+section::before,:is([data-v=vandaag],[data-v=upload]) section:last-child::after{content:"";display:block;height:44px;margin:-34px -16px 30px;background:url(thema/zebra.svg) 50% 30%/210px}:is([data-v=vandaag],[data-v=upload]) section:last-child::after{margin:34px -16px -34px}:is([data-v=vandaag],[data-v=upload]) .up{border:5px solid var(--ink)}
+@media(min-width:800px){:is([data-v=vandaag],[data-v=upload]) .wall .top{border:5px solid var(--ink);border-top:0}.login form{border-width:5px}}
 /* foto's: het lelijkste busje van Italië */
 [data-v=fotos] .art{display:block;position:absolute;right:-4px;bottom:-19px;width:min(38vw,230px);aspect-ratio:440/306;background:url(thema/busje.svg) 50% 100%/100% 100%}
 [data-v=fotos] .wall h1{padding-block:.42em .26em}[data-v=fotos] .wall .albums{border-top:4px solid var(--ink);padding-top:10px}
@@ -190,9 +189,6 @@ a.t{display:inline-flex;align-items:center}
 [data-v=spel] .scene{display:flex;justify-content:center;align-items:center;gap:14px;margin-top:14px;padding:30px 12px 32px;background:url(thema/vlecht.svg) 50% 0/90px 30px repeat-x,url(thema/vlecht.svg) 50% 100%/90px 30px repeat-x,#062a19}[data-v=spel] .play .scene{display:none}
 [data-v=spel] .scene i{order:1;font:400 clamp(24px,7.3vw,58px)/1.5 "Uncial Antiqua",var(--big);white-space:nowrap}[data-v=spel] .scene i::before{content:"The Wild Rovers"}[data-v=spel] .scene::before,[data-v=spel] .scene::after{content:"";width:36px;height:34px;background:url(thema/klaver.svg) 50%/contain no-repeat;flex:none}[data-v=spel] .scene::after{order:2}
 [data-v=spel] .strip{margin-top:0}[data-v=spel] nav.bar a[aria-current]{background:#0b4a2b;color:#f3c95b}[data-v=spel]{background:#fbf6e9}
-/* uploaden: wispo */
-[data-v=upload] .wall{padding-bottom:0!important}[data-v=upload] .scene{display:block;height:300px;margin-top:-16px;background:url(thema/piste.svg) 50% 100%/auto 100% repeat-x;pointer-events:none}[data-v=upload] .wall .in{position:relative;z-index:1}
-
 /* vakantie: Nicaragua: Ometepe, palm, surfplank en een opblaaszebra */
 [data-v=vakantie] .wall{padding-bottom:0;position:relative}[data-v=vakantie] .wall::before{content:"";display:block;height:46px;margin-top:calc(-16px - env(safe-area-inset-top));padding-top:env(safe-area-inset-top);margin-bottom:12px;background:linear-gradient(90deg,#1f6fd1 50%,#fff 0) 50% 0/66px calc(100% - 45px) repeat-x,url(thema/luifel.svg) 50% 100%/66px 46px repeat-x}
 [data-v=vakantie] .wall h1{padding-bottom:.12em}[data-v=vakantie] .wall .in{position:relative;z-index:1}
@@ -318,3 +314,7 @@ label[hidden]{display:none}
 .filmrij img{min-width:100%}.tijds .filmrij{margin-inline:0;padding-inline:0}.tijds .filmrij button{width:min(44vw,200px)}
 .filmrij b{position:absolute;left:0;bottom:0;max-width:100%;padding:4px 9px;background:#17130f;color:#fff;font-size:15px;line-height:1.2}
 .bakis .namen{grid-template-columns:repeat(3,1fr)}.bakis .opt{min-height:52px;text-align:center;line-height:1.1}.bakis .opt small{font-size:13px;padding-top:2px}.tipje{margin:0;padding:8px 14px 10px;background:#fff;font-size:15px}@media(min-width:800px){.bakis .namen{grid-template-columns:repeat(5,1fr)}}@media(max-height:700px){.bakis .opt{min-height:42px}}
+.tijdjr small{display:block;font:700 17px/1 "Familjen Grotesk",sans-serif;padding-top:10px;color:#ffd9a0}@media(max-width:799px){.tijdjr{font-size:clamp(34px,10.5vw,46px)}}.tijdj .chip{white-space:nowrap}
+.tl{display:flex;align-items:center;gap:20px;min-height:104px;margin:0 0 14px;padding:14px 20px 14px 18px;background:linear-gradient(90deg,#0000 0 86px,#2c1650 86px),repeating-linear-gradient(#fff 0 18px,#0000 18px 34px) 41px 0/4px 100% no-repeat,#2c1650;border:5px solid var(--ink);color:#fff;text-decoration:none}.tl i{flex:none;width:40px;height:75px;margin:0 8px 0 0;background:url(thema/defender.svg) 0 0/100% 100%;transform:rotate(180deg)}.tl>span{flex:1;min-width:0}.tl b{display:block;font:800 clamp(38px,11vw,56px)/.95 var(--big);letter-spacing:-.02em;color:#ffd9a0}.tl span span{display:block;font-weight:600;margin-top:6px}.tl::after{content:"→";font-size:32px}
+[data-v=upload] .wall .b:not(.o){box-shadow:0 0 0 5px #fff}
+[data-v=films]{--c:#ffe35a;--k:#b3100b}.filmveld{display:grid;grid-template-columns:repeat(2,1fr);overflow:visible}.filmveld button{width:auto!important}@media(min-width:800px){.filmveld{grid-template-columns:repeat(4,1fr);margin:0;padding:0}}
