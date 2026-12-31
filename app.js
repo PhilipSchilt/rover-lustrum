@@ -278,7 +278,7 @@ const screens = {
     const ev = [["weekend", "lustrumweekend"], ["holiday", "vakantie"]].filter(([k]) => S[k] && days(S[k]) >= 0).map(([k, t]) => (days(S[k]) ? `Nog ${plural(days(S[k]), "dag", "dagen")} tot ${k === "weekend" ? "het" : "de"} ${t}` : `Vandaag begint ${k === "weekend" ? "het" : "de"} ${t}`)).join(". ");
     return h`${wall(h`Foto van<br>vandaag`, ev || dt(S.today, { weekday: "long", day: "numeric", month: "long" }), {
       btn: h`<a class="t ik" href="#wie-${S.me.id}">${kop(S.me.id)}${S.me.name}</a>`,
-      under: order.length ? h`<div class="hang">${order.map((p) => framed(p, "day"))}</div>`
+      under: order.length ? h`<div class="hang">${order.map((p) => framed(p, "day"))}</div>${adm() && h`<button class="b" data-a="dagander" data-id="${order[0].id}">Andere foto kiezen</button>`}`
         : h`<div class="none"><b>Nog even<br>geduld.</b><span>Elke dag komt hier vanzelf een nieuwe.</span></div>`,
     })}<div class="in"><section class="todos">
       ${["weekend", "vakantie"].filter(tasOpen).map((v) => h`<a class="todo" href="#${v}-paklijst">${tops.shift()}<span><b>De paklijst staat klaar</b><span class="mut">${days(reisdag(v)) ? `Nog ${plural(days(reisdag(v)), "dag", "dagen")} tot ${v === "weekend" ? "het weekend" : "de vakantie"}` : "Vandaag gaan we"}</span></span></a>`)}
@@ -1014,6 +1014,7 @@ const A = {
     const sel = P.photos.filter((p) => picked.has(p.id)), has = sel.filter((p) => p.people.includes(d.id)), off = has.length === sel.length;
     await assign({ [off ? "removePeople" : "addPeople"]: [d.id] }, () => [{ ids: (off ? sel : sel.filter((p) => !p.people.includes(d.id))).map((p) => p.id), [off ? "addPeople" : "removePeople"]: [d.id] }], (p) => { p.people = off ? p.people.filter((x) => x !== d.id) : [...new Set([...p.people, d.id])]; }, (n) => `${who(d.id)} ${off ? "weg van" : "op"} ${n}`); showPick();
   },
+  async dagander({ id }) { await api("kies_dag_ander", { id }); toast("Iedereen ziet nu deze foto."); return go(); },
   async undo() { const u = undo.pop(); if (!u) return; for (const x of u) x.kies ? await api("kies_album", x.kies) : x.gok ? await api("kies_gok_nee", x.gok) : await api("photo_edit", x); toast("Teruggezet."); return go(); },
   sort: () => { F = { ...F, album: "geen", person: "", uploader: "", year: "", book: "", q: "" }; P.photos = []; if (view === "fotos") return go(); location.hash = "fotos"; },
   tab: (d) => { const w = d.w; sub[w] = d.id; const vast = w === "merch" || w === "polls"; if (!vast) store.set("sub-" + w, d.id); if (view === w) return vast ? draw() : go(); location.hash = w; },
