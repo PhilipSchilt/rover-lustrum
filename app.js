@@ -1,5 +1,5 @@
 import { mimeOf, exif, localStamp, sha256, previews, put } from "./photo.js"; import { vingerVan } from "./vinger.js";
-import { kopieer } from "./kluis.js"; import { gifje } from "./gif.js";
+import { kopieer, ontsleutel } from "./kluis.js"; import { gifje } from "./gif.js";
 import { readDrop, readInput, readHandle, isPhoto, keyOf, Rij } from "./bestanden.js";
 import { importScript, importManifest } from "./importeer.js";
 import { regen, stop as droog, losse, wis } from "./stickers.js";
@@ -86,7 +86,7 @@ async function login(step = {}) {
 }
 
 /* ---------- schermen ---------- */
-const INK = { vandaag: "#ffffff", fotos: "#ffe35a", gok: "#ffe35a", polls: "#ff8a4c", merch: "#a9ecc7", weekend: "#a8dcff", vakantie: "#35c8c4", spel: "#0b4a2b", upload: "#cdf25a", kies: "#ff9f9a", indelen: "#ffe35a", bak: "#ffe35a", films: "#ffe35a", dubbel: "#ff9f9a", overzicht: "#17306b", club: "#17306b", wie: "#17306b", bol: "#17306b", tijdlijn: "#c9b2ec", vragen: "#17306b" };
+const INK = { vandaag: "#ffffff", fotos: "#ffffff", gok: "#ffffff", polls: "#ff8a4c", merch: "#a9ecc7", weekend: "#a8dcff", vakantie: "#35c8c4", spel: "#0b4a2b", upload: "#ffffff", kies: "#ff9f9a", indelen: "#ffffff", bak: "#ffffff", films: "#ffffff", dubbel: "#ff9f9a", overzicht: "#17306b", club: "#17306b", wie: "#17306b", bol: "#17306b", tijdlijn: "#c9b2ec", vragen: "#17306b" };
 const paint = (v) => { document.body.dataset.v = v; $("meta[name=theme-color]").content = INK[v]; };
 const TABS = [["vandaag", "Vandaag"], ["fotos", "Foto's"], ["polls", "Lijstjes"], ["merch", "Merch"], ["weekend", "Weekend"], ["vakantie", "Vakantie"], ["spel", "Spel"], ["club", "Club"], ["upload", "Uploaden"]];
 
@@ -129,17 +129,34 @@ const loaders = {
   weekend: () => tas("weekend"), vakantie: () => tas("vakantie"),
 };
 let run = 0;
+// De auto's op de zebraprint, in drie standen. Versleuteld in autos.bin, de sleutel komt na het inloggen.
+let autos = false;
+async function rijden() {
+  if (autos || !token) return; autos = true; const met = token;
+  try {
+    const k = store.get("autos", "") || (await api("kies_stickers")).autos; if (!k) return; const buf = await (await fetch("autos.bin?v=1")).arrayBuffer();
+    const l = JSON.parse(new TextDecoder().decode(await ontsleutel(Uint8Array.from(atob(k), (c) => c.charCodeAt()), buf.slice(0, 12), buf.slice(12))));
+    for (const [n, src] of Object.entries(l)) {
+      const i = new Image(); i.src = src; await i.decode();
+      for (const [j, a] of [0, -9, 8].entries()) {
+        const c = document.createElement("canvas"), h = (a * Math.PI) / 180, w = i.width, g = i.height; c.width = Math.ceil(w * Math.cos(h) + g * Math.abs(Math.sin(h))); c.height = Math.ceil(g * Math.cos(h) + w * Math.abs(Math.sin(h)));
+        const x = c.getContext("2d"); x.translate(c.width / 2, c.height / 2); x.rotate(h); x.drawImage(i, -w / 2, -g / 2); const u = URL.createObjectURL(await new Promise((ok) => c.toBlob(ok, "image/webp", 0.9)));
+        if (token !== met) return URL.revokeObjectURL(u); document.documentElement.style.setProperty(`--${n}${j}`, `url(${u})`);
+      }
+    }
+    store.set("autos", k);
+  } catch (e) { autos = false; store.set("autos", ""); console.warn(e.message); }
+}
+const garage = () => { autos = false; store.set("autos", ""); for (const n of "md") for (const j of [0, 1, 2]) document.documentElement.style.removeProperty(`--${n}${j}`); };
 const regent = () => regen(async () => (await api("kies_stickers")).sleutel, () => view === "merch");
 // Staat er een nieuwere versie online dan die in dit tabblad, dan laadt de pagina zichzelf opnieuw (hooguit één keer per versie).
 async function ververs() {
-  try {
-    const hier = +new URL(import.meta.url).searchParams.get("v"), r = await fetch(`./?nu=${Date.now()}`, { cache: "no-store", signal: AbortSignal.timeout(2500) }), nieuw = +(await r.text()).match(/app\.js\?v=(\d+)/)?.[1];
-    if (!hier || !(nieuw > hier) || sessionStorage.versie === String(nieuw) || $("#up").innerHTML) return false; sessionStorage.versie = nieuw; location.reload(); return true;
-  } catch { return false; }
+  try { if (!VERSIE || $("#up").innerHTML) return false; await haalNieuw(); return vernieuw(); } catch { return false; }
 }
 // Een scherm dat je al eens zag staat er meteen; intussen halen we het nieuwste op en tekenen we alleen opnieuw als er iets veranderd is.
 let thuis = ""; const eerder = new Map(), nietEerder = ["kies", "upload", "overzicht", "indelen", "gok", "bak", "vragen"];
 async function go(v = view) {
+  if (["vandaag", "fotos", "films", "gok", "bak"].includes(v)) rijden();
   const n = ++run, plaats = v + doel, ander = plaats !== vorig, moved = v !== view; view = v; vorig = plaats; if (moved) v === "merch" ? regent() : droog();
   const boven = () => { if (ander) { scrollTo(0, 0); if (v === "club" && doel) $("#rest")?.scrollIntoView(); } };
   const was = ander && S && !nietEerder.includes(v) && (v !== "fotos" || P.photos.length) ? eerder.get(plaats) : null;
@@ -236,18 +253,28 @@ addEventListener("appinstalled", () => { window.appvraag = null; store.set("appw
 const VERSIE = +new URL(import.meta.url).searchParams.get("v"); let nieuwer = 0, gekeken = 0;
 const bezet = () => Q.items.some((x) => ["wacht", "bezig"].includes(x.st)) || (G && G.i < G.qs.length) || picked || sortNext || K.out.length || !!W.wait;
 const middenin = () => bezet() || !!document.querySelector("dialog[open], .a8") || ["kies", "indelen", "gok", "bak", "upload"].includes(view) || [...document.querySelectorAll("input:not([type=file]):not([type=hidden]), textarea")].some((i) => i === document.activeElement || (i.type === "checkbox" || i.type === "radio" ? i.checked !== i.defaultChecked : i.value !== i.defaultValue));
-async function kijkNieuw(meteen) {
-  if (document.hidden || !VERSIE || Date.now() - gekeken < 6e4) return; gekeken = Date.now();
-  try { nieuwer = +((await (await fetch("./", { cache: "no-store" })).text()).match(/app\.js\?v=(\d+)/)?.[1] ?? 0); } catch { return; /* geen internet: volgende keer */ }
-  if (meteen && !middenin()) vernieuw();
+// Vraagt met een eigen adres, anders geeft de server soms nog tien minuten de vorige pagina
+async function haalNieuw() {
+  const t = await (await fetch(`./?nu=${Date.now()}`, { cache: "no-store", signal: AbortSignal.timeout(8000) })).text(), n = +(t.match(/app\.js\?v=(\d+)/)?.[1] ?? 0);
+  // klaarleggen in de bewaarder: ook met traag internet opent dan de nieuwe versie
+  if (n > VERSIE) { nieuwer = n; if (navigator.serviceWorker?.controller) await caches.open("rover-site-1").then((c) => c.put(new URL("./", location.href).href, new Response(t, { headers: { "content-type": "text/html; charset=utf-8" } }))).catch(() => {}); }
+  return n;
 }
-function vernieuw() {
-  if (!(nieuwer > VERSIE) || bezet() || sessionStorage.getItem("nieuw") === String(nieuwer)) return false;
-  sessionStorage.setItem("nieuw", nieuwer);
-  // ook de losse onderdelen vers ophalen, zodat oud en nieuw niet door elkaar lopen
-  Promise.race([Promise.allSettled([...document.querySelectorAll("link[rel=modulepreload]")].map((l) => fetch(l.href, { cache: "reload" }))), new Promise((k) => setTimeout(k, 4000))]).then(() => location.reload()); return true;
+async function kijkNieuw(meteen, keer = 0) {
+  if (document.hidden || !VERSIE || (!keer && Date.now() - gekeken < 15e3)) return; gekeken = Date.now();
+  try { await haalNieuw(); } catch { if (meteen && keer < 3) setTimeout(() => kijkNieuw(true, keer + 1), 2000 * (keer + 1)); return; } // net uit de achtergrond is er vaak nog even geen internet
+  if (!(meteen && !middenin() && vernieuw())) nieuwbalk();
 }
-addEventListener("visibilitychange", () => kijkNieuw(true)); addEventListener("pageshow", (e) => e.persisted && kijkNieuw(true)); setTimeout(() => kijkNieuw(true), 1500); setInterval(() => kijkNieuw(false), 3e5);
+const nieuwbalk = () => { const b = $("#nieuw"), aan = nieuwer > VERSIE && !$("#up").innerHTML; if (aan === b.hidden) { b.hidden = !aan; b.innerHTML = aan ? h`<span>Er is een nieuwe versie</span><button class="b" data-a="nieuwste">Laden</button>`.raw : ""; } };
+function vernieuw(zelf) {
+  if (!(nieuwer > VERSIE) || (!zelf && bezet())) return false;
+  const [n, t] = (sessionStorage.getItem("nieuw") ?? "").split(":"); if (!zelf && +n === nieuwer && Date.now() - t < 12e4) return false; // lukte het net niet, dan over twee minuten weer
+  sessionStorage.setItem("nieuw", `${nieuwer}:${Date.now()}`); if (zelf) sessionStorage.setItem("nieuwzelf", "1");
+  location.replace(`./?nieuw=${nieuwer}${location.hash}`); return true;
+}
+if (new URLSearchParams(location.search).has("nieuw")) history.replaceState(null, "", location.pathname + location.hash);
+if (sessionStorage.getItem("nieuwzelf")) { sessionStorage.removeItem("nieuwzelf"); setTimeout(() => toast("Je hebt nu de nieuwste versie."), 1200); }
+addEventListener("visibilitychange", () => kijkNieuw(true)); addEventListener("pageshow", (e) => e.persisted && kijkNieuw(true)); addEventListener("online", () => kijkNieuw(true)); setTimeout(() => kijkNieuw(true), 1500); setInterval(() => kijkNieuw(false), 12e4);
 
 /* ---------- meldingen op je telefoon ---------- */
 const meldKan = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -302,7 +329,7 @@ const screens = {
       <section class="stack"><div class="row sp"><h2>De club</h2><a class="t" href="#club">Iedereen en alle bolletjes</a></div>${koppen()}</section>
       <section class="stack"><h2>Het boek tot nu toe</h2>${nums([S.total, "foto's"], [S.total - S.unsorted - (D.bak ?? 0), "gesorteerd"], [S.chosen, "gekozen"])}
       ${S.total > 0 && h`<p class="mut">Grootste leveranciers: ${S.members.filter((m) => m.photos).sort((a, b) => b.photos - a.photos).slice(0, 3).map((m) => `${m.name} (${m.photos})`).join(", ")}</p>`}</section>
-      ${w && h`<section class="stack"><h2>Eerder gewonnen</h2><div class="grid">${S.winners.map((p) => h`<button class="tile" data-a="open" data-id="${p.id}" data-src="winners">${img(p)}<em><span>${dt(p.day, { day: "numeric", month: "short" })}</span></em></button>`)}</div></section>`}</div>`;
+      ${w && h`<section class="stack"><h2>Eerder gewonnen</h2><div class="grid">${S.winners.map((p) => h`<button class="tile" data-a="open" data-id="${p.id}" data-src="winners">${img(p)}<em><span>${dt(p.day, { day: "numeric", month: "short" })}</span></em></button>`)}</div></section>`}<section class="nieuwknop"><button class="b o" data-a="nieuwste">Kijk of er een nieuwe versie is</button></section></div>`;
   },
   fotos() {
     const kaal = !picked && !F.person && !F.uploader && !F.year && !F.book && !F.q, alles = kaal ? (D.films ?? []).filter((x) => !F.album || x.album === F.album) : [], films = alles.filter(filmaf);
@@ -1133,13 +1160,19 @@ const A = {
   }),
   async claim(d) { await api("pack_claim", { id: d.id }); go(); }, async packdel(d) { await api("pack_delete", { id: d.id }); go(); },
   async lock() { await api("loc_admin", { locked: !D.locked }); go(); }, async correct(d) { await api("loc_admin", { correct: d.id }); go(); },
+  async nieuwste() {
+    if (Q.items.some((x) => ["wacht", "bezig"].includes(x.st))) return toast("Je foto's worden nog geüpload. Doe het daarna.");
+    let n = 0; try { n = await haalNieuw(); } catch { return toast("Geen verbinding. Probeer het zo nog eens."); }
+    if (K.out.length) await kiesOpslaan(); if (n > VERSIE) return vernieuw(true);
+    if ($("#sheet").open) $("#sheet").close(); toast("Je hebt al de nieuwste versie."); return go();
+  },
   async settings() { const g = await api("kies_gezicht_wie").catch(() => null); sheet({ title: S.me.name, body: h`<div class="stack"><h3>${adm() ? "Profielfoto's" : "Je profielfoto"}</h3>${adm() && h`<p class="mut">Iedereen kiest zijn eigen. Jij kunt ze allemaal kiezen, wijzigen en weghalen.</p>`}<div>${(adm() ? [S.me, ...S.members.filter((m) => m.id !== S.me.id)] : [S.me]).map((m) => h`<div class="item prof">${kop(m.id)}<span class="grow">${m.name}</span><button class="t" data-a="profiel" data-id="${m.id}">${prof[m.id]?.d ? "Wijzigen" : "Kiezen"}</button>${prof[m.id]?.d && h`<button class="t mut" data-a="profielweg" data-id="${m.id}">Weg</button>`}</div>`)}</div></div><div class="stack"><h3>Meldingen</h3>${meldBlok()}</div>${appKan() && h`<div class="stack"><h3>Rover als app</h3><button class="b o" data-a="app">Zet op je beginscherm</button></div>`}${adm() && h`<div class="stack"><h3>Clubgenoten uitnodigen</h3><p>Wie deze link opent, kiest zijn naam en een eigen pincode.</p><input id="inv" readonly value="${location.origin + location.pathname}#code=${encodeURIComponent(S.code).replace(/[!'()*.~_-]/g, (c) => "%" + c.charCodeAt().toString(16).toUpperCase())}" aria-label="Uitnodigingslink"><button class="b" id="copy">Kopieer link</button></div>
     <form id="dates"><h3>Datums voor het aftellen</h3><label>Lustrumweekend<input type="date" id="d-w" value="${S.weekend}"></label><label>Vakantie<input type="date" id="d-h" value="${S.holiday}"></label><button class="b o">Opslaan</button></form>
     <div><h3>Leden</h3><p class="mut">De redactie kiest foto's voor het boek en mag alles opruimen.</p>${S.members.filter((m) => m.id !== S.me.id).map((m) => h`<div class="item"><span class="grow">${m.name}</span><select data-role="${m.id}" aria-label="Rol van ${m.name}" style="width:auto">${opts([["lid", "Lid"], ["redactie", "Redactie"], ["beheer", "Beheerder"]], m.role)}</select><button class="t" data-reset="${m.id}">Nieuwe pin</button></div>`)}</div>
     <div class="stack" style="gap:8px;justify-items:start"><h3>Google Drive</h3><p>${S.drive ? `Gekoppeld. Er staat ${mb(S.bytes)} aan originelen in je Drive.` : "Nog niet gekoppeld."}</p><button class="b o" data-a="drive">${S.drive ? "Opnieuw koppelen" : "Koppelen"}</button>${S.drive && h`<button class="b" data-a="importeer">Fotomap uit Drive toevoegen</button>`}</div>`}
     ${g?.leden && h`<div><h3>Gezichten herkennen</h3><p class="mut">Zet je vaak genoeg bij foto's wie erop staat, dan vult de app dezelfde persoon zelf in op de rest. Dat gebeurt alleen in deze app. Klopt een naam niet, haal hem weg bij de foto.</p>
       <label class="item"><span class="grow"><b>Herken mij op foto's</b></span><input type="checkbox" id="gz" ${g.ik && "checked"}></label>
-      ${g.leden.map((m) => h`<div class="item"><span class="grow">${who(m.id)}</span><span class="mut">${!m.aan ? "Uit" : m.bekend ? `Herkend, ${plural(m.app, "foto", "foto's")} erbij gevonden` : m.zelf < g.genoeg ? `Nog ${plural(g.genoeg - m.zelf, "foto", "foto's")} met naam nodig` : "Nog meer foto's nodig, liefst alleen"}</span></div>`)}</div>`}<button class="b o" data-a="logout">Uitloggen op dit apparaat</button>` }, (s) => {
+      ${g.leden.map((m) => h`<div class="item"><span class="grow">${who(m.id)}</span><span class="mut">${!m.aan ? "Uit" : m.bekend ? `Herkend, ${plural(m.app, "foto", "foto's")} erbij gevonden` : m.zelf < g.genoeg ? `Nog ${plural(g.genoeg - m.zelf, "foto", "foto's")} met naam nodig` : "Nog meer foto's nodig, liefst alleen"}</span></div>`)}</div>`}<button class="b o" data-a="nieuwste">Kijk of er een nieuwe versie is</button><button class="b o" data-a="logout">Uitloggen op dit apparaat</button><p class="mut">Versie ${VERSIE || "proef"}</p>` }, (s) => {
     const t = (f) => async (e) => { e?.preventDefault?.(); try { await f(e); } catch (x) { toast(x.message); } };
     if ($("#copy", s)) { $("#copy", s).onclick = t(async () => { await kopieer($("#inv").value); toast("Link gekopieerd."); }); $("#dates", s).onsubmit = t(async () => { await api("admin", { weekend: $("#d-w").value || null, holiday: $("#d-h").value || null }); toast("Opgeslagen."); go(); }); }
     $$("[data-role]", s).forEach((x) => (x.onchange = t(async () => { await api("admin", { id: x.dataset.role, role: x.value }); toast("Rol aangepast."); go(); })));
@@ -1217,7 +1250,7 @@ const A = {
   async nextq() { G.i++; G.z = 0; G.res = null; if (G.i < G.qs.length) draw(); else await go(); scrollTo(0, 0); },
   async stopgame() { G = null; await go(); scrollTo(0, 0); },
   async quotehide({ id }) { if (await sure("Quote weghalen?", "Hij verdwijnt uit het spel.", "Weghalen")) { await api("spel_quote_hide", { id }); go(); } },
-  async logout() { G = null; store.set("start", null); await meldAf(); await api("logout").catch(() => {}); token = ""; store.set("token", ""); links = {}; nieuwlink = false; store.set("links", {}); pool = []; poolKey = ""; thuis = ""; GOK = {}; prof = {}; store.set("profiel", {}); bolbeeld = {}; store.set("bollen", {}); gifweg(); wis(); for (const k in STICK) delete STICK[k]; eerder.clear(); $("#sheet").close(); login(); },
+  async logout() { G = null; store.set("start", null); await meldAf(); await api("logout").catch(() => {}); token = ""; store.set("token", ""); links = {}; nieuwlink = false; store.set("links", {}); pool = []; poolKey = ""; thuis = ""; GOK = {}; prof = {}; store.set("profiel", {}); bolbeeld = {}; store.set("bollen", {}); gifweg(); wis(); garage(); for (const k in STICK) delete STICK[k]; eerder.clear(); $("#sheet").close(); login(); },
 };
 addEventListener("click", async (e) => {
   const b = e.target.closest("[data-a]"); if (!b || b.dataset.busy) return;

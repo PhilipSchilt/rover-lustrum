@@ -11,9 +11,12 @@ async function vast(req, u, e) {
   if (!er) return haal();
   e.waitUntil(new Promise((k) => setTimeout(k, 3000)).then(haal).catch(() => {})); return er; // achteraf even kijken of het klopt
 }
+const nr = async (r) => +((await r?.clone().text())?.match(/app\.js\?v=(\d+)/)?.[1] ?? 0);
+// De server geeft soms nog even de vorige pagina. Dan wint de nieuwere die we al hebben.
 async function pagina(req) {
-  const net = fetch(req.url, { cache: "no-cache" }).then((r) => { if (r.ok && r.type === "basic" && !r.redirected) bewaar(hier, r.clone()); return r; }), oud = async () => (await caches.open(DOOS)).match(hier);
-  const eerst = await Promise.race([net.catch(() => null), new Promise((k) => setTimeout(k, 2500))]);
+  const oud = async () => (await caches.open(DOOS)).match(hier);
+  const net = fetch(req.url, { cache: "no-cache" }).then(async (r) => { if (!r.ok || r.type !== "basic" || r.redirected) return r; const o = await oud(); if (o && await nr(o) > await nr(r)) return o; await bewaar(hier, r.clone()); return r; });
+  const eerst = await Promise.race([net.catch(() => null), new Promise((k) => setTimeout(k, new URL(req.url).searchParams.has("nieuw") ? 10000 : 2500))]);
   return (eerst?.ok && eerst) || (await oud()) || net;
 }
 self.addEventListener("fetch", (e) => {
