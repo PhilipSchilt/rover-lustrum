@@ -86,7 +86,7 @@ async function login(step = {}) {
 }
 
 /* ---------- schermen ---------- */
-const INK = { vandaag: "#ffffff", fotos: "#ffe35a", gok: "#ffe35a", polls: "#ff8a4c", merch: "#a9ecc7", weekend: "#a8dcff", vakantie: "#35c8c4", spel: "#0b4a2b", upload: "#cdf25a", kies: "#ff9f9a", indelen: "#ffe35a", dubbel: "#ff9f9a", overzicht: "#17306b", club: "#17306b", wie: "#17306b", bol: "#17306b" };
+const INK = { vandaag: "#ffffff", fotos: "#ffe35a", gok: "#ffe35a", polls: "#ff8a4c", merch: "#a9ecc7", weekend: "#a8dcff", vakantie: "#35c8c4", spel: "#0b4a2b", upload: "#cdf25a", kies: "#ff9f9a", indelen: "#ffe35a", dubbel: "#ff9f9a", overzicht: "#17306b", club: "#17306b", wie: "#17306b", bol: "#17306b", tijdlijn: "#c9b2ec", vragen: "#17306b" };
 const paint = (v) => { document.body.dataset.v = v; $("meta[name=theme-color]").content = INK[v]; };
 const TABS = [["vandaag", "Vandaag"], ["fotos", "Foto's"], ["polls", "Lijstjes"], ["merch", "Merch"], ["weekend", "Weekend"], ["vakantie", "Vakantie"], ["spel", "Spel"], ["club", "Club"], ["upload", "Uploaden"]];
 
@@ -107,7 +107,9 @@ async function gifbij(b) {
 const STICK = {};
 const gifweg = () => { gifs.forEach((u) => u && URL.revokeObjectURL(u)); gifs.clear(); globalThis.caches?.delete(GK).catch(() => {}); };
 const loaders = {
-  club: async () => ({ bollen: await bollen() }), bol: async () => ({ bollen: await bollen() }),
+  tijdlijn: async () => { const [r, b] = await Promise.all([api("kies_tijd_home"), bollen()]); r.photos.forEach(fresh); return { momenten: r.momenten, los: r.los, foto: Object.fromEntries(r.photos.map((p) => [p.id, p])), bollen: b }; },
+  vragen: () => api("kies_vraag_home").catch((e) => ({ nee: e.message, vragen: [] })),
+  club: async () => { const [b, v] = await Promise.all([bollen(), api("kies_vraag_tel").catch(() => null)]); return { bollen: b, vr: v }; }, bol: async () => ({ bollen: await bollen() }),
   overzicht: () => api("kies_overzicht").catch((e) => ({ nee: e.message, leden: [] })),
   dubbel: async () => { const r = await api("kies_dubbel_home"); r.photos.forEach(fresh); r.paren = r.paren.map((x) => ({ photos: x.map((id) => r.photos.find((p) => p.id === id)) })); return r; },
   wie: async () => { const id = doel || S?.me.id || (await api("home")).me.id, [b, f] = await Promise.all([bollen(), api("photos", { person: id, sort: "taken", limit: 12 })]); return { id, bollen: b, fotos: f.photos.map(fresh), n: f.total }; },
@@ -134,7 +136,7 @@ async function ververs() {
   } catch { return false; }
 }
 // Een scherm dat je al eens zag staat er meteen; intussen halen we het nieuwste op en tekenen we alleen opnieuw als er iets veranderd is.
-let thuis = ""; const eerder = new Map(), nietEerder = ["kies", "upload", "overzicht", "indelen", "gok"];
+let thuis = ""; const eerder = new Map(), nietEerder = ["kies", "upload", "overzicht", "indelen", "gok", "vragen"];
 async function go(v = view) {
   const n = ++run, plaats = v + doel, ander = plaats !== vorig, moved = v !== view; view = v; vorig = plaats; if (moved) v === "merch" ? regent() : droog();
   const boven = () => { if (ander) { scrollTo(0, 0); if (v === "club" && doel) $("#rest")?.scrollIntoView(); } };
@@ -160,7 +162,7 @@ function draw() {
   paint(view); deal(); const a = document.activeElement, key = a?.dataset?.a && `[data-a="${a.dataset.a}"]` + (a.dataset.id ? `[data-id="${a.dataset.id}"]` : "");
   // Wat iemand aan het typen is, blijft staan als het scherm ververst.
   const typed = $$("main form input, main form textarea, main form select").filter((x) => x.id && (x.tagName === "SELECT" ? !x.options[x.selectedIndex]?.defaultSelected : x.value !== x.defaultValue)).map((x) => [x.id, x.value]);
-  $("#app").innerHTML = h`<main>${screens[view]()}</main><nav class="bar" aria-label="Onderdelen">${TABS.map(([k, t]) => h`<a href="#${k}" class="n-${k}" ${raw(k === view || (k === "fotos" && ["kies", "indelen", "gok", "dubbel"].includes(view)) || (k === "club" && ["wie", "bol", "overzicht"].includes(view)) ? 'aria-current="page"' : "")}>${t}${k === "polls" && S.openPolls > 0 && h`<i aria-label="${S.openPolls} open">${S.openPolls}</i>`}</a>`)}</nav>${picked && view === "fotos" && selbar()}`.raw;
+  $("#app").innerHTML = h`<main>${screens[view]()}</main><nav class="bar" aria-label="Onderdelen">${TABS.map(([k, t]) => h`<a href="#${k}" class="n-${k}" ${raw(k === view || (k === "fotos" && ["kies", "indelen", "gok", "dubbel"].includes(view)) || (k === "club" && ["wie", "bol", "overzicht", "tijdlijn", "vragen"].includes(view)) ? 'aria-current="page"' : "")}>${t}${k === "polls" && S.openPolls > 0 && h`<i aria-label="${S.openPolls} open">${S.openPolls}</i>`}</a>`)}</nav>${picked && view === "fotos" && selbar()}`.raw;
   tik(); if (G && view === "spel") lens();
   for (const [id, v] of typed) { const x = document.getElementById(id); if (x) x.value = v; }
   if (key || a?.id) (key ? $(key) : document.getElementById(a.id))?.focus({ preventScroll: true });
@@ -292,7 +294,7 @@ const screens = {
       ${!S.guessed && !S.locDone && h`<button class="todo" data-a="tab" data-w="weekend" data-id="locatie">${tops.shift()}<span><b>Waar is het weekend?</b><span class="mut">Jouw gok ontbreekt nog</span></span></button>`}
       ${vv > 0 && h`<button class="todo" data-a="tab" data-w="vakantie" data-id="vragen">${tops.shift()}<span><b>${plural(vv, "vakantievraag", "vakantievragen")}</b><span class="mut">Je moet nog stemmen</span></span></button>`}
       ${D.vak && !Object.keys(geheim).length && h`<button class="todo" data-a="tab" data-w="vakantie" data-id="voorspel">${tops.shift()}<span><b>Voorspel de vakantie</b><span class="mut">Wat gaat er mis in Nicaragua? Niemand ziet van wie het komt</span></span></button>`}</section>
-      ${old.length > 5 && h`<section class="stack"><h2>Weet je nog?</h2><div class="grid mix">${old.map((p) => shot(p, "tile"))}</div></section>`}
+      ${old.length > 5 && h`<section class="stack"><div class="row sp"><h2>Weet je nog?</h2><a class="t" href="#tijdlijn">Naar de tijdlijn</a></div><div class="grid mix">${old.map((p) => shot(p, "tile"))}</div></section>`}
       <section class="stack"><div class="row sp"><h2>De club</h2><a class="t" href="#club">Iedereen en alle bolletjes</a></div>${koppen()}</section>
       <section class="stack"><h2>Het boek tot nu toe</h2>${nums([S.total, "foto's"], [S.total - S.unsorted, "gesorteerd"], [S.chosen, "gekozen"])}
       ${S.total > 0 && h`<p class="mut">Grootste leveranciers: ${S.members.filter((m) => m.photos).sort((a, b) => b.photos - a.photos).slice(0, 3).map((m) => `${m.name} (${m.photos})`).join(", ")}</p>`}</section>
@@ -542,6 +544,7 @@ screens.dubbel = () => {
 // Bovenkant van een profiel: naam, profielfoto en alle bolletjes op een rij
 const profielkop = (m, l, sub, ik = m.id === S.me.id) => wall(m.name, sub, { btn: ik && h`<button class="t" data-a="settings">Instellingen</button>`, under: h`<div class="pfoto">${ik || adm() ? h`<button data-a="profiel" data-id="${m.id}" aria-label="Profielfoto kiezen">${kop(m.id)}<em>${prof[m.id]?.d ? "Wijzigen" : "Foto kiezen"}</em></button>` : kop(m.id)}</div>${l.length > 0 && h`<div class="bolwolk">${l.map((b) => h`<a href="#bol-${b.id}" title="${bnaam(b)}" aria-label="${bnaam(b)}">${bolrond(b)}</a>`)}</div>`}` });
 screens.club = () => h`${profielkop(S.members.find((m) => m.id === S.me.id), D.bollen.filter((b) => b.leden.some((x) => x.id === S.me.id)), "Dit ben jij")}<div class="in"><section><div class="row"><a class="b" href="#wie-${S.me.id}">Mijn hele profiel</a><button class="b o" data-a="bolgeef" data-id="${S.me.id}">Bolletje toevoegen</button>${adm() && h`<a class="b o" href="#overzicht">Wie is er al geweest?</a>`}</div></section>
+  <section class="todos"><a class="todo" href="#tijdlijn">${thumb()}<span><b>Tijdlijn</b><span class="mut">Alle reizen, weekenden en momenten sinds 2021</span></span></a>${D.vr && (red() || D.vr.open) && h`<a class="todo" href="#vragen">${thumb()}<span><b>Vragenlijst</b><span class="mut">${D.vr.open ? `${D.vr.gedaan} van ${D.vr.n} ingevuld` : "In de maak, alleen voor de commissie"}</span></span></a>`}</section>
   <section class="stack" id="rest"><h2>De rest van de club</h2>${koppen(S.members.filter((m) => m.id !== S.me.id))}</section>
   <section><button class="b" data-a="bolmaak">Nieuw bolletje</button></section>
   ${soorten(D.bollen, (b) => (b.leden.length ? plural(b.leden.length, "clubgenoot", "clubgenoten") : "Nog niemand") + (!b.plaats && magplaats(b.album) ? ", waar was dit?" : ""))}${!D.bollen.some((b) => b.soort === "bol") && h`<section class="stack"><h2>Nog geen bolletjes</h2><p>Een bolletje is een onderscheiding voor iets dat je in de club hebt gedaan. Geef het een naam, een plaatje en de leden die het hebben.</p><button class="b" data-a="bolmaak">Maak het eerste bolletje</button></section>`}</div>`;
@@ -559,6 +562,73 @@ screens.bol = () => {
     ${b.leden.length ? h`<div class="bollijst">${b.leden.map((x) => h`<a class="bolrij" href="#wie-${x.id}">${kop(x.id)}<span><b>${who(x.id)}</b>${x.functie && h`<small>${x.functie}</small>`}</span></a>`)}</div>` : h`<p>Nog niemand.</p>`}
     <div class="row">${b.album && magplaats(b.album) && h`<button class="b" data-a="plaats" data-id="${b.album}">${b.plaats ? "Plaats aanpassen" : "Waar was dit?"}</button>`}${b.album && h`<button class="b o" data-a="bolalbum" data-id="${b.album}">Bekijk de foto's</button>`}${b.mag && h`<button class="t mut" data-a="bolweg" data-id="${b.id}">Weghalen</button>`}</div></section></div>`;
 };
+/* ---------- tijdlijn: van de oprichting tot het lustrum ---------- */
+const tijdwoord = (e) => { const k = { day: "numeric", month: "long" }; return !e.van || e.prec === "jaar" || !e.prec ? (e.soort === "reis" ? "Datum onbekend" : "") : e.prec === "maand" ? dt(e.van, { month: "long" }) : e.tot && e.tot !== e.van ? (e.tot.slice(0, 7) === e.van.slice(0, 7) ? `${+e.van.slice(8)} t/m ${dt(e.tot, k)}` : `${dt(e.van, k)} t/m ${dt(e.tot, k)}`) : dt(e.van, k); };
+const tijdnaam = (e) => e.plaats || e.naam;
+const komtnog = () => [["weekend", "Lustrumweekend", S.weekend], ["vakantie", "Lustrumvakantie naar Nicaragua", S.holiday]].filter(([, , d]) => d && days(d) >= 0).map(([k, naam, van]) => ({ id: k, soort: "straks", naam, van, prec: "dag", tekst: "", fotos: [] }));
+const tijdjaren = () => {
+  const l = [...D.momenten, ...komtnog()].sort((a, b) => (a.van || "9").localeCompare(b.van || "9")), jr = (e) => (e.van ? +e.van.slice(0, 4) : 0), alle = new Set([2021, ...l.map(jr), ...Object.keys(D.los).map(Number)]);
+  return [...alle].sort((a, b) => (a || 9999) - (b || 9999)).map((j) => ({ j, l: l.filter((e) => jr(e) === j), los: (D.los[j] ?? []).map((id) => D.foto[id]).filter(Boolean) }));
+};
+const tijdfoto = (l) => l.length > 0 && h`<div class="tijdf n${Math.min(6, l.length)}">${l.map((p, i) => h`<button class="tile" data-a="open" data-id="${p.id}" data-src="ptijd">${img(p, l.length < 3 || i === 0)}</button>`)}</div>`;
+const tijdstuk = (e) => {
+  const b = e.album && D.bollen.find((x) => x.album === e.album && x.soort === "reis"), l = e.fotos.map((id) => D.foto[id]).filter(Boolean), w = tijdwoord(e), n = e.soort === "straks" ? days(e.van) : 0;
+  return h`<li class="tijds ${e.soort}" id="t-${e.id}"><h3>${tijdnaam(e)}</h3><p class="wan">${[e.plaats && e.naam, w].filter(Boolean).join(", ")}</p>
+    ${e.soort === "straks" && h`<p class="nog"><b>${n || "Vandaag"}</b>${n ? (n === 1 ? "nachtje slapen" : "nachtjes slapen") : ""}</p>`}
+    ${e.tekst && h`<p class="verh">${e.tekst}</p>`}${tijdfoto(l)}
+    ${b?.leden.length > 0 && h`<a class="erbij" href="#bol-${b.id}"><span class="kopjes" aria-hidden="true">${b.leden.slice(0, 8).map((x) => kop(x.id))}</span>${b.leden.length === S.members.length ? "Iedereen was erbij" : `${b.leden.length} man erbij`}</a>`}
+    <div class="row">${e.soort === "straks" ? h`<a class="t" href="#${e.id}">Naar ${e.id === "weekend" ? "het weekend" : "de vakantie"}</a>` : h`${e.n > l.length && h`<button class="t" data-a="bolalbum" data-id="${e.album}">Alle ${e.n} foto's</button>`}${e.mag && h`<button class="t mut" data-a="${e.album ? "tijdreis" : "tijdzet"}" data-id="${e.id}">${!e.album ? "Aanpassen" : e.datum && !e.van?.length ? "Wanneer was dit?" : e.datum && e.prec === "jaar" ? "Wanneer was dit?" : e.tekst ? "Aanpassen" : "Verhaal toevoegen"}</button>`}`}</div></li>`;
+};
+screens.tijdlijn = () => {
+  const jaren = tijdjaren(); S.ptijd = jaren.flatMap((x) => [...x.l.flatMap((e) => e.fotos.map((id) => D.foto[id]).filter(Boolean)), ...x.los]);
+  return h`${wall("Tijdlijn", h`<a class="t" href="#club">Naar de club</a>`, { btn: h`<button class="t" data-a="tijdzet">Moment toevoegen</button>`, under: h`<div class="chips albums tijdj">${jaren.filter((x) => x.j).map((x) => h`<button class="chip" data-a="tijdnaar" data-id="${x.j}">${x.j}</button>`)}</div>` })}
+  <div class="in"><div class="tijd"><div class="baan" aria-hidden="true"><i></i></div>${jaren.map((x) => h`<section id="j-${x.j}"><h2 class="tijdjr">${x.j || "Wanneer was dit?"}</h2><ol>
+    ${x.j === 2021 && h`<li class="tijds begin"><h3>Rover begint</h3><p class="wan">De club wordt opgericht</p></li>`}
+    ${x.l.map(tijdstuk)}${x.los.length > 0 && h`<li class="tijds los"><h3>${x.l.some((e) => e.soort !== "straks") ? `Ook in ${x.j}` : `Foto's uit ${x.j}`}</h3>${tijdfoto(x.los)}</li>`}</ol></section>`)}
+    <section><button class="b" data-a="tijdzet">Moment toevoegen</button></section></div></div>`;
+};
+const tijdkies = (van, prec) => { const nu = +S.today.slice(0, 4), [j, m, d] = van && prec ? van.split("-") : [], mm = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0")); return h`<div class="drie"><label>Jaar<select id="tm-j">${opts([["", "Leeg"], ...Array.from({ length: nu - 2019 }, (_, i) => [String(2021 + i), String(2021 + i)])], j ?? "")}</select></label><label>Maand<select id="tm-m">${opts([["", "Leeg"], ...mm.map((x) => [x, dt(`2026-${x}-01`, { month: "long" })])], prec && prec !== "jaar" ? m : "")}</select></label><label>Dag<select id="tm-d">${opts([["", "Leeg"], ...Array.from({ length: 31 }, (_, i) => [String(i + 1).padStart(2, "0"), String(i + 1)])], prec === "dag" ? d : "")}</select></label></div>`; };
+const tijdlees = (s) => { const [j, m, d] = ["j", "m", "d"].map((k) => $("#tm-" + k, s)?.value ?? ""); return [j, j && m, j && m && d].filter(Boolean).join("-"); };
+// c blijft bestaan als je tussendoor een foto uitzoekt
+function tijdblad(c) {
+  const reis = !!c.album, s = sheet({ title: reis ? tijdnaam(c) : c.id ? "Moment aanpassen" : "Nieuw moment", body: h`<form id="tm">${!reis && h`<label>Wat gebeurde er?<input id="tm-n" maxlength="80" required value="${c.naam}" placeholder="Eerste clubavond"></label>`}
+    ${!reis || c.datum ? h`${reis && h`<p>Wanneer was de eerste dag?${c.van && !c.zelf && c.prec !== "jaar" ? " Nu leiden we het af uit de foto's." : ""}</p>`}${tijdkies(reis && !c.zelf ? "" : c.van, c.prec)}` : ""}
+    <label>Verhaal (mag leeg)<textarea id="tm-t" rows="4" maxlength="800">${c.tekst}</textarea></label>
+    ${!reis && h`<div class="row">${c.beeld && h`<img class="tmf" src="${c.beeld}" alt="Gekozen foto">`}<button type="button" class="b o" id="tm-f">${c.photo ? "Andere foto" : "Foto erbij"}</button></div>`}
+    <div class="row"><button class="b">Opslaan</button>${c.id && !reis && h`<button type="button" class="t mut" id="tm-w">Weghalen</button>`}</div></form>` }), lees = () => { c.naam = $("#tm-n", s)?.value ?? c.naam; c.tekst = $("#tm-t", s).value; const w = tijdlees(s); if (!reis) { c.prec = ["", "jaar", "maand", "dag"][w ? w.split("-").length : 0]; c.van = w; } return w; };
+  $("#tm-f", s)?.addEventListener("click", () => { lees(); kiesfoto({ title: "Kies een foto", heel: true, klaar: (p) => { c.photo = p.id; c.beeld = p.s; tijdblad(c); } }); });
+  $("#tm-w", s)?.addEventListener("click", async () => { if (!(await sure("Moment weghalen?", `${c.naam} verdwijnt van de tijdlijn. De foto blijft gewoon staan.`, "Weghalen"))) return; try { await api("kies_tijd_weg", { id: c.id }); toast("Weggehaald."); go(); } catch (x) { toast(x.message); } });
+  $("#tm", s).onsubmit = async (e) => { e.preventDefault(); const wanneer = lees(), k = $("#tm .b:not([type])", s); k.disabled = true; try { await api(reis ? "kies_tijd_reis" : "kies_tijd_zet", { ...(reis ? { album: c.album } : { id: c.id, naam: c.naam, photo: c.photo }), tekst: c.tekst, wanneer }); s.close(); toast("Opgeslagen."); go(); } catch (x) { toast(x.message); k.disabled = false; } };
+}
+
+/* ---------- vragenlijst voor het boek ---------- */
+const VS = { kort: "Kort antwoord", lang: "Lang antwoord", lid: "Kies een clubgenoot", keuze: "Aanvinken uit een rijtje" };
+const vraagveld = (v) => { const k = `v-${v.id}`; return v.soort === "keuze" ? h`<fieldset><legend>${v.tekst}</legend>${v.opties.map((o) => h`<label class="ck"><input type="checkbox" data-vraag="${v.id}" value="${o}" ${v.mijn.split("\n").includes(o) && raw("checked")}>${o}</label>`)}</fieldset>`
+  : h`<label>${v.tekst}${v.soort === "lang" ? h`<textarea id="${k}" data-vraag="${v.id}" rows="3" maxlength="4000">${v.mijn}</textarea>` : v.soort === "lid" ? h`<select id="${k}" data-vraag="${v.id}">${opts([["", "Kies iemand"], ...S.members.map((m) => [m.name, m.name])], v.mijn)}</select>` : h`<input id="${k}" data-vraag="${v.id}" maxlength="400" value="${v.mijn}">`}</label>`; };
+const kopjes = (l) => l.reduce((a, v) => { a.at(-1)?.kop === v.kop ? a.at(-1).l.push(v) : a.push({ kop: v.kop, l: [v] }); return a; }, []);
+screens.vragen = () => {
+  if (D.nee) return h`${wall("Nog even", D.nee)}<div class="in"><section><a class="b" href="#club">Naar de club</a></section></div>`;
+  const t = red() ? (sub.vragen ??= D.open ? "invul" : "maak") : "invul", n = D.vragen.length, af = D.vragen.filter((v) => v.mijn).length;
+  return h`${wall("Vragenlijst", red() && !D.open ? "Alleen de commissie ziet dit nog" : `${af} van ${n} ingevuld`, { btn: h`<a class="t" href="#club">Naar de club</a>`, under: red() && h`<div class="seg">${[["maak", "Vragen"], ["invul", "Invullen"], ["lees", "Antwoorden"]].map(([k, x]) => h`<button data-a="tab" data-w="vragen" data-id="${k}" ${pr(t === k)}>${x}</button>`)}</div>` })}<div class="in">
+  ${t === "maak" ? h`<section class="stack"><p>${D.open ? "De vragenlijst is open voor de hele club." : "Dit zijn voorlopige vragen. Pas ze aan, haal ze weg of zet er nieuwe bij."}</p><div class="row"><button class="b" data-a="vraagzet">Nieuwe vraag</button>${adm() && h`<button class="b o" data-a="vraagopen">${D.open ? "Sluit de vragenlijst" : "Open voor de club"}</button>`}</div></section>
+    ${kopjes(D.vragen).map((g) => h`<section class="stack"><h2>${g.kop || "Zonder kopje"}</h2><ol class="vrl">${g.l.map((v) => h`<li><button class="vrt" data-a="vraagzet" data-id="${v.id}"><b>${v.tekst}</b><small>${VS[v.soort]}</small></button><button class="t" data-a="vraagschuif" data-id="${v.id}" data-op="true" aria-label="Omhoog: ${v.tekst}" ${raw(v.id === D.vragen[0].id ? "disabled" : "")}>↑</button><button class="t" data-a="vraagschuif" data-id="${v.id}" aria-label="Omlaag: ${v.tekst}" ${raw(v.id === D.vragen[n - 1].id ? "disabled" : "")}>↓</button></li>`)}</ol></section>`)}
+    ${D.weg?.length > 0 && h`<section class="stack"><h2>Weggehaald</h2><ul class="vrl">${D.weg.map((v) => h`<li><span class="vrt">${v.tekst}</span><button class="t" data-a="vraagterug" data-id="${v.id}">Terugzetten</button></li>`)}</ul></section>`}`
+  : t === "lees" ? h`<section class="stack"><h2>Wie is hoe ver?</h2><div class="wieer">${D.leden.map((x) => h`<button class="vrw" data-a="vraaglees" data-id="${x.id}" ${raw(x.n ? "" : "disabled")}>${kop(x.id)}<span><b>${who(x.id)}</b><small>${x.n ? `${x.n} van ${n} ingevuld` : "Nog niet begonnen"}</small></span></button>`)}</div></section>`
+  : h`<section><p>Alles wordt vanzelf bewaard. De commissie leest je antwoorden voor het boek, de rest van de club niet. Wat je er liever niet in hebt, sla je over.</p></section>${kopjes(D.vragen).map((g) => h`<section class="stack"><h2>${g.kop}</h2><form class="vrf">${g.l.map(vraagveld)}</form></section>`)}`}</div>`;
+};
+addEventListener("change", async (e) => {
+  const id = e.target.dataset?.vraag; if (!id) return; const v = D.vragen?.find((x) => x.id === id); if (!v) return;
+  const nieuw = v.soort === "keuze" ? $$(`[data-vraag="${id}"]`).filter((x) => x.checked).map((x) => x.value).join("\n") : e.target.value.trim(); if (nieuw === v.mijn) return;
+  try { await api("kies_vraag_antwoord", { id, tekst: nieuw }); v.mijn = nieuw; toast("Bewaard."); } catch (x) { toast(`Niet bewaard. ${x.message}`); }
+});
+function vraagblad(v) {
+  const s = sheet({ title: v.id ? "Vraag aanpassen" : "Nieuwe vraag", body: h`<form id="vf"><label>Vraag<textarea id="vf-t" rows="3" maxlength="300" required>${v.tekst}</textarea></label><label>Kopje<input id="vf-k" maxlength="60" list="vf-l" value="${v.kop}"></label><datalist id="vf-l">${[...new Set(D.vragen.map((x) => x.kop))].map((k) => h`<option value="${k}">`)}</datalist>
+    <label>Antwoord<select id="vf-s">${opts(Object.entries(VS), v.soort)}</select></label><label id="vf-ol">Keuzes, elk op een eigen regel<textarea id="vf-o" rows="5">${v.opties.join("\n")}</textarea></label><div class="row"><button class="b">Opslaan</button>${v.id && h`<button type="button" class="t mut" id="vf-w">Weghalen</button>`}</div></form>` }), zie = () => { $("#vf-ol", s).hidden = $("#vf-s", s).value !== "keuze"; };
+  const doe = async (a, p, t) => { try { await api(a, p); s.close(); toast(t); go(); } catch (x) { toast(x.message); } };
+  $("#vf-s", s).onchange = zie; zie(); $("#vf-w", s)?.addEventListener("click", () => doe("kies_vraag_weg", { id: v.id }, "Weggehaald. Onderaan kun je hem terugzetten."));
+  $("#vf", s).onsubmit = (e) => { e.preventDefault(); doe("kies_vraag_zet", { id: v.id, tekst: $("#vf-t", s).value, kop: $("#vf-k", s).value, soort: $("#vf-s", s).value, opties: $("#vf-o", s).value.split("\n") }, "Opgeslagen."); };
+}
+
 function bolbij(b, id) {
   const t = sheet({ title: bnaam(b), body: h`<form id="bg"><div class="bolvoor">${bolrond(b)}</div><label>Functie van ${who(id)} (mag leeg)<input id="bg-f" maxlength="80" placeholder="Voorzitter"></label><button class="b">Toevoegen</button></form>` });
   $("#bg", t).onsubmit = async (e) => {
@@ -596,7 +666,7 @@ function bolblad(c) {
   teken();
 }
 // Een foto uit de app kiezen en uitsnijden. klaar krijgt het id van de foto en de uitsnede.
-function kiesfoto({ title, wie, klaar }) {
+function kiesfoto({ title, wie, klaar, heel }) {
   const naam = wie && (wie === S.me.id ? "jou" : who(wie)); let l = [], keer = 0, lid = "";
   const s = sheet({ title, body: h`<label>Zoek een clubgenoot<input id="pf-z" type="search" autocomplete="off" placeholder="Typ een naam"></label><div class="chips wrap" id="pf-n" hidden></div><label>Of kies een album<select id="pf-f">${opts([...(wie ? [["wie", `Foto's met ${naam}`]] : []), ["", "Alle foto's"], ...S.albums.filter((a) => a.n > 0).map((a) => [a.id, a.name])], wie ? "wie" : "")}</select></label><div class="pf" id="pf"></div><button class="b o" id="pf-m" hidden>Meer foto's</button>` });
   const laad = async (meer) => {
@@ -611,7 +681,7 @@ function kiesfoto({ title, wie, klaar }) {
   const namen = (q) => S.members.filter((m) => q && norm(m.name).includes(norm(q))), kies = (m) => { lid = m?.id ?? ""; $$("[data-lid]", s).forEach((b) => b.setAttribute("aria-pressed", b.dataset.lid === lid)); laad(); };
   $("#pf-z", s).oninput = (e) => { const x = namen(e.target.value), n = $("#pf-n", s); n.hidden = !e.target.value; n.innerHTML = x.length ? x.map((m) => h`<button type="button" class="chip" data-lid="${m.id}" aria-pressed="false">${m.name}</button>`.raw).join("") : "<span>Geen clubgenoot met die naam.</span>"; const een = x.length === 1 ? x[0] : null; if ((een?.id ?? "") !== lid) kies(een); else if (een) $("[data-lid]", n).setAttribute("aria-pressed", true); };
   $("#pf-n", s).onclick = (e) => { const b = e.target.closest("[data-lid]"); if (b) { const m = S.members.find((x) => x.id === b.dataset.lid); kies(lid === m.id ? null : m); } };
-  $("#pf-f", s).onchange = () => { $("#pf-z", s).value = ""; $("#pf-n", s).hidden = true; lid = ""; laad(); }; $("#pf-m", s).onclick = () => laad(true); $("#pf", s).onclick = (e) => { const b = e.target.closest("[data-kies]"); if (b) uitsnede(l.find((p) => p.id === b.dataset.kies), klaar, () => kiesfoto({ title, wie, klaar })); }; laad();
+  $("#pf-f", s).onchange = () => { $("#pf-z", s).value = ""; $("#pf-n", s).hidden = true; lid = ""; laad(); }; $("#pf-m", s).onclick = () => laad(true); $("#pf", s).onclick = (e) => { const b = e.target.closest("[data-kies]"); if (b && heel) klaar(l.find((p) => p.id === b.dataset.kies)); else if (b) uitsnede(l.find((p) => p.id === b.dataset.kies), klaar, () => kiesfoto({ title, wie, klaar })); }; laad();
 }
 async function uitsnede(p, klaar, terug) {
   const s = sheet({ title: "Schuif en zoom", body: h`<div class="snij" id="snij"><p>Foto laden</p></div><label>Zoom<input type="range" id="sn-z" min="1" max="8" step="0.02" value="1"></label><div class="row"><button class="b" id="sn-ok" disabled>Opslaan</button><button class="b o" id="sn-t">Andere foto</button></div>` }); $("#sn-t", s).onclick = terug;
@@ -948,6 +1018,12 @@ const A = {
   // Oude merch gaat naar het album Merch, hetzelfde als de map Merch in Drive.
   async merchfoto() { const { id } = D.oudId ? { id: D.oudId } : await api("album_add", { name: "Merch" }); kiesbestanden((l) => enqueue(l, id)); },
   sticker: ({ id }) => { const p = D.oud.find((x) => x.id === id); sheet({ title: p.caption, body: h`<div class="stack stickergroot"><img src="${STICK[p.beeld]}" alt="${p.caption}"><p class="mut">${merchdt(p) || "Datum onbekend"}</p></div>` }); },
+  tijdnaar: ({ id }) => $("#j-" + id)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" }),
+  tijdreis: ({ id }) => tijdblad({ ...D.momenten.find((e) => e.id === id) }), tijdzet({ id }) { const e = D.momenten.find((x) => x.id === id), p = e && D.foto[e.fotos[0]]; tijdblad(e ? { ...e, photo: p?.id, beeld: p?.s } : { naam: "", tekst: "", van: "", prec: "" }); },
+  vraagzet: ({ id }) => vraagblad(D.vragen.find((v) => v.id === id) ?? { tekst: "", kop: D.vragen.at(-1)?.kop ?? "", soort: "kort", opties: [] }),
+  async vraagschuif({ id, op }) { await api("kies_vraag_schuif", { id, op: op === "true" }); return go(); }, async vraagterug({ id }) { await api("kies_vraag_weg", { id, weg: false }); toast("Teruggezet."); return go(); },
+  async vraagopen() { const o = !D.open; if (!(await sure(o ? "Openen voor de club?" : "Vragenlijst sluiten?", o ? "Iedereen kan de vragen dan zien en invullen." : "Alleen de commissie ziet hem dan nog. Antwoorden blijven bewaard.", o ? "Openen" : "Sluiten"))) return; await api("kies_vraag_open", { open: o }); toast(o ? "De vragenlijst is open." : "De vragenlijst is dicht."); return go(); },
+  async vraaglees({ id }) { const r = await api("kies_vraag_lees", { lid: id }); sheet({ title: who(id), body: h`<dl class="vra">${r.antwoorden.map((x) => h`<dt>${x.tekst}</dt><dd>${x.antwoord}</dd>`)}</dl>` }); },
   merchdatum(d) {
     const p = D.oud.find((x) => x.id === d.id), [j, m, dg] = (p.wanneer || p.taken?.slice(0, 4) || "").split("-"), nu = +S.today.slice(0, 4), jaren = [...new Set([...Array.from({ length: nu - 2017 }, (_, i) => String(nu + 1 - i)), ...(j ? [j] : [])])].sort().reverse();
     sheet({ title: "Van wanneer is dit?", body: h`<form id="md"><label>Wat is het? (mag leeg)<input id="md-n" maxlength="300" value="${p.caption}" placeholder="Clubtrui"></label><label>Jaar<select id="md-j">${opts([["", "Weet ik niet"], ...jaren.map((x) => [x, x])], j ?? "")}</select></label>
