@@ -86,7 +86,7 @@ async function login(step = {}) {
 }
 
 /* ---------- schermen ---------- */
-const INK = { vandaag: "#ffffff", fotos: "#ffe35a", gok: "#ffe35a", polls: "#ff8a4c", merch: "#a9ecc7", weekend: "#a8dcff", vakantie: "#35c8c4", spel: "#0b4a2b", upload: "#cdf25a", kies: "#ff9f9a", indelen: "#ffe35a", dubbel: "#ff9f9a", overzicht: "#17306b", club: "#17306b", wie: "#17306b", bol: "#17306b", tijdlijn: "#c9b2ec", vragen: "#17306b" };
+const INK = { vandaag: "#ffffff", fotos: "#ffe35a", gok: "#ffe35a", polls: "#ff8a4c", merch: "#a9ecc7", weekend: "#a8dcff", vakantie: "#35c8c4", spel: "#0b4a2b", upload: "#cdf25a", kies: "#ff9f9a", indelen: "#ffe35a", bak: "#ffe35a", dubbel: "#ff9f9a", overzicht: "#17306b", club: "#17306b", wie: "#17306b", bol: "#17306b", tijdlijn: "#c9b2ec", vragen: "#17306b" };
 const paint = (v) => { document.body.dataset.v = v; $("meta[name=theme-color]").content = INK[v]; };
 const TABS = [["vandaag", "Vandaag"], ["fotos", "Foto's"], ["polls", "Lijstjes"], ["merch", "Merch"], ["weekend", "Weekend"], ["vakantie", "Vakantie"], ["spel", "Spel"], ["club", "Club"], ["upload", "Uploaden"]];
 
@@ -113,8 +113,9 @@ const loaders = {
   overzicht: () => api("kies_overzicht").catch((e) => ({ nee: e.message, leden: [] })),
   dubbel: async () => { const r = await api("kies_dubbel_home"); r.photos.forEach(fresh); r.paren = r.paren.map((x) => ({ photos: x.map((id) => r.photos.find((p) => p.id === id)) })); return r; },
   wie: async () => { const id = doel || S?.me.id || (await api("home")).me.id, [b, f] = await Promise.all([bollen(), api("photos", { person: id, sort: "taken", limit: 12 })]); return { id, bollen: b, fotos: f.photos.map(fresh), n: f.total }; },
+  bak: async () => { const r = await api("kies_bak_home"); r.photos.forEach(fresh); B.i = 0; return r; },
   gok: async () => { const r = await api("kies_gok_home"); GOK = {}; r.photos.forEach((p) => { fresh(p); p.albums = []; GOK[p.id] = { album: p.gok, reden: p.reden }; }); GO.weg = new Set(); return r; },
-  vandaag: async () => { const [kies, vak, dub] = await Promise.all([...[["kies_home"], ["kies_vak_alles"], ["kies_dubbel_home", { tel: true }]].map((a) => api(...a).catch(() => null)), gokTel()]); return { kies, vak, dub: dub?.n ?? 0 }; }, kies: async () => { const r = await api("kies_home"); await kiesLaden(true); return r; }, fotos: async () => { const [w, f] = await Promise.all([api("kies_wie_tel", { album: F.album }).catch(() => ({ n: 0 })), api("kies_film_home").catch(() => ({ films: [] })), loadPhotos(), gokTel()]); return { naamloos: w.n, films: f.films, proef: f.proef }; }, indelen: async () => { await wieLaden(true); return {}; }, polls: async () => { const [a, b, c, e] = await Promise.all(["polls", "kies_lijst_home", "kies_rang_home", "kies_oud_home"].map((x) => api(x))); return { ...a, ...b, ...c, ...e }; }, merch: async () => {
+  vandaag: async () => { const [kies, vak, dub, bak] = await Promise.all([...[["kies_home"], ["kies_vak_alles"], ["kies_dubbel_home", { tel: true }], ["kies_bak_tel"]].map((a) => api(...a).catch(() => null)), gokTel()]); return { kies, vak, dub: dub?.n ?? 0, bak: bak?.n ?? 0 }; }, kies: async () => { const r = await api("kies_home"); await kiesLaden(true); return r; }, fotos: async () => { const [w, f, b] = await Promise.all([api("kies_wie_tel", { album: F.album }).catch(() => ({ n: 0 })), api("kies_film_home").catch(() => ({ films: [] })), api("kies_bak_tel").catch(() => ({ n: 0 })), loadPhotos(), gokTel()]); return { naamloos: w.n, bak: b.n, films: f.films, proef: f.proef }; }, indelen: async () => { await wieLaden(true); return {}; }, polls: async () => { const [a, b, c, e] = await Promise.all(["polls", "kies_lijst_home", "kies_rang_home", "kies_oud_home"].map((x) => api(x))); return { ...a, ...b, ...c, ...e }; }, merch: async () => {
     const [r, home, w] = await Promise.all([api("merch"), S?.albums.some((a) => a.name.toLowerCase() === "merch") ? S : api("home"), api("kies_merch_data")]), plaat = w.los?.length ? await losse(async () => (await api("kies_stickers")).sleutel).catch(() => null) : null, al = home.albums.find((a) => a.name.toLowerCase() === "merch");
     const o = al ? await api("photos", { album: al.id, sort: "taken", limit: 200 }) : { total: 0, photos: [] };
     r.merch.forEach((m) => fresh(m.photo)); const van = (p) => p.wanneer || p.taken?.slice(0, 10) || ""; o.photos.forEach((p) => { fresh(p); p.wanneer = w.data[p.id] ?? ""; });
@@ -136,7 +137,7 @@ async function ververs() {
   } catch { return false; }
 }
 // Een scherm dat je al eens zag staat er meteen; intussen halen we het nieuwste op en tekenen we alleen opnieuw als er iets veranderd is.
-let thuis = ""; const eerder = new Map(), nietEerder = ["kies", "upload", "overzicht", "indelen", "gok", "vragen"];
+let thuis = ""; const eerder = new Map(), nietEerder = ["kies", "upload", "overzicht", "indelen", "gok", "bak", "vragen"];
 async function go(v = view) {
   const n = ++run, plaats = v + doel, ander = plaats !== vorig, moved = v !== view; view = v; vorig = plaats; if (moved) v === "merch" ? regent() : droog();
   const boven = () => { if (ander) { scrollTo(0, 0); if (v === "club" && doel) $("#rest")?.scrollIntoView(); } };
@@ -162,7 +163,7 @@ function draw() {
   paint(view); deal(); const a = document.activeElement, key = a?.dataset?.a && `[data-a="${a.dataset.a}"]` + (a.dataset.id ? `[data-id="${a.dataset.id}"]` : "");
   // Wat iemand aan het typen is, blijft staan als het scherm ververst.
   const typed = $$("main form input, main form textarea, main form select").filter((x) => x.id && (x.tagName === "SELECT" ? !x.options[x.selectedIndex]?.defaultSelected : x.value !== x.defaultValue)).map((x) => [x.id, x.value]);
-  $("#app").innerHTML = h`<main>${screens[view]()}</main><nav class="bar" aria-label="Onderdelen">${TABS.map(([k, t]) => h`<a href="#${k}" class="n-${k}" ${raw(k === view || (k === "fotos" && ["kies", "indelen", "gok", "dubbel"].includes(view)) || (k === "club" && ["wie", "bol", "overzicht", "tijdlijn", "vragen"].includes(view)) ? 'aria-current="page"' : "")}>${t}${k === "polls" && S.openPolls > 0 && h`<i aria-label="${S.openPolls} open">${S.openPolls}</i>`}</a>`)}</nav>${picked && view === "fotos" && selbar()}`.raw;
+  $("#app").innerHTML = h`<main>${screens[view]()}</main><nav class="bar" aria-label="Onderdelen">${TABS.map(([k, t]) => h`<a href="#${k}" class="n-${k}" ${raw(k === view || (k === "fotos" && ["kies", "indelen", "gok", "bak", "dubbel"].includes(view)) || (k === "club" && ["wie", "bol", "overzicht", "tijdlijn", "vragen"].includes(view)) ? 'aria-current="page"' : "")}>${t}${k === "polls" && S.openPolls > 0 && h`<i aria-label="${S.openPolls} open">${S.openPolls}</i>`}</a>`)}</nav>${picked && view === "fotos" && selbar()}`.raw;
   tik(); if (G && view === "spel") lens();
   for (const [id, v] of typed) { const x = document.getElementById(id); if (x) x.value = v; }
   if (key || a?.id) (key ? $(key) : document.getElementById(a.id))?.focus({ preventScroll: true });
@@ -232,7 +233,7 @@ addEventListener("appinstalled", () => { window.appvraag = null; store.set("appw
 // Een open pagina merkt zelf dat er een nieuwe versie is. Bij openen en terugkomen laadt hij die meteen, anders bij de volgende stap in het menu. Nooit midden in een spel, upload of formulier.
 const VERSIE = +new URL(import.meta.url).searchParams.get("v"); let nieuwer = 0, gekeken = 0;
 const bezet = () => Q.items.some((x) => ["wacht", "bezig"].includes(x.st)) || (G && G.i < G.qs.length) || picked || sortNext || K.out.length || !!W.wait;
-const middenin = () => bezet() || !!document.querySelector("dialog[open], .a8") || ["kies", "indelen", "gok", "upload"].includes(view) || [...document.querySelectorAll("input:not([type=file]):not([type=hidden]), textarea")].some((i) => i === document.activeElement || (i.type === "checkbox" || i.type === "radio" ? i.checked !== i.defaultChecked : i.value !== i.defaultValue));
+const middenin = () => bezet() || !!document.querySelector("dialog[open], .a8") || ["kies", "indelen", "gok", "bak", "upload"].includes(view) || [...document.querySelectorAll("input:not([type=file]):not([type=hidden]), textarea")].some((i) => i === document.activeElement || (i.type === "checkbox" || i.type === "radio" ? i.checked !== i.defaultChecked : i.value !== i.defaultValue));
 async function kijkNieuw(meteen) {
   if (document.hidden || !VERSIE || Date.now() - gekeken < 6e4) return; gekeken = Date.now();
   try { nieuwer = +((await (await fetch("./", { cache: "no-store" })).text()).match(/app\.js\?v=(\d+)/)?.[1] ?? 0); } catch { return; /* geen internet: volgende keer */ }
@@ -288,6 +289,7 @@ const screens = {
       <button class="todo" data-a="upload">${tops.shift()}<span><b>Gooi je foto's erin</b><span class="mut">Voor het boek, uit je fotorol en niet uit WhatsApp</span></span></button>
       ${gokN() > 0 && h`<button class="todo" data-a="gok">${tops.shift()}<span><b>Bij welk evenement?</b><span class="mut">Van ${plural(gokN(), "foto", "foto's")} hebben we een vermoeden. Klopt het?</span></span></button>`}
       ${S.unsorted > 0 && h`<button class="todo" data-a="sort">${tops.shift()}<span><b>${plural(S.unsorted, "foto", "foto's")} zonder album</b><span class="mut">Even helpen sorteren?</span></span></button>`}
+      ${D.bak > 0 && h`<a class="todo" href="#bak">${tops.shift()}<span><b>Welk weekend of welke vakantie?</b><span class="mut">Van ${plural(D.bak, "foto", "foto's")} weten we het nog niet</span></span></a>`}
       ${red() && D.kies?.todo > 0 && h`<a class="todo" href="#kies">${tops.shift()}<span><b>${plural(D.kies.todo, "foto", "foto's")} kiezen</b><span class="mut">Welke gaan in het boek?</span></span></a>`}
       ${D.dub > 0 && h`<a class="todo" href="#dubbel">${tops.shift()}<span><b>${plural(D.dub, "dubbele foto", "dubbele foto's")}?</b><span class="mut">Kijk of het echt dezelfde is</span></span></a>`}
       ${S.openPolls > 0 && h`<a class="todo" href="#polls">${tops.shift()}<span><b>${plural(S.openPolls, "lijstje", "lijstjes")} te gaan</b><span class="mut">Je moet nog stemmen</span></span></a>`}
@@ -296,7 +298,7 @@ const screens = {
       ${D.vak && !Object.keys(geheim).length && h`<button class="todo" data-a="tab" data-w="vakantie" data-id="voorspel">${tops.shift()}<span><b>Voorspel de vakantie</b><span class="mut">Wat gaat er mis in Nicaragua? Niemand ziet van wie het komt</span></span></button>`}</section>
       ${old.length > 5 && h`<section class="stack"><div class="row sp"><h2>Weet je nog?</h2><a class="t" href="#tijdlijn">Naar de tijdlijn</a></div><div class="grid mix">${old.map((p) => shot(p, "tile"))}</div></section>`}
       <section class="stack"><div class="row sp"><h2>De club</h2><a class="t" href="#club">Iedereen en alle bolletjes</a></div>${koppen()}</section>
-      <section class="stack"><h2>Het boek tot nu toe</h2>${nums([S.total, "foto's"], [S.total - S.unsorted, "gesorteerd"], [S.chosen, "gekozen"])}
+      <section class="stack"><h2>Het boek tot nu toe</h2>${nums([S.total, "foto's"], [S.total - S.unsorted - (D.bak ?? 0), "gesorteerd"], [S.chosen, "gekozen"])}
       ${S.total > 0 && h`<p class="mut">Grootste leveranciers: ${S.members.filter((m) => m.photos).sort((a, b) => b.photos - a.photos).slice(0, 3).map((m) => `${m.name} (${m.photos})`).join(", ")}</p>`}</section>
       ${w && h`<section class="stack"><h2>Eerder gewonnen</h2><div class="grid">${S.winners.map((p) => h`<button class="tile" data-a="open" data-id="${p.id}" data-src="winners">${img(p)}<em><span>${dt(p.day, { day: "numeric", month: "short" })}</span></em></button>`)}</div></section>`}</div>`;
   },
@@ -306,7 +308,7 @@ const screens = {
     const on = (k) => raw(F[k] && k !== "sort" ? 'class="on"' : "");
     return h`${wall("Foto's", `${S.total} stuks${S.unsorted ? `, ${S.unsorted} zonder album` : ""}`, { btn: h`<span class="row naast">${red() && h`<a class="t" href="#kies">Kiezen</a>`}<button class="b" data-a="upload">Uploaden</button></span>`,
       under: h`<div class="chips albums">${[["", "Alles", S.total], ["geen", "Zonder album", S.unsorted], ...S.albums.map((a) => [a.id, a.name, a.n])].map(([k, t, c]) => h`<button class="chip" data-a="album" data-id="${k || "alles"}" ${pr(F.album === k)}>${t}<sup>${c}</sup></button>`)}</div>` })}
-    <div class="in">${!picked && gokN() > 0 && h`<section class="todos wieknop"><button class="todo" data-a="gok"><span><b>Bij welk evenement?</b><span class="mut">Van ${plural(gokN(), "foto", "foto's")} zonder album hebben we een vermoeden</span></span></button></section>`}${D.naamloos > 0 && !picked && h`<section class="todos wieknop"><button class="todo" data-a="indelen"><span><b>Wie staat hierop?</b><span class="mut">Help mee: bij ${plural(D.naamloos, "foto", "foto's")}${F.album ? " hier" : ""} staan nog geen namen</span></span></button></section>`}${(films.length > 0 || kaal && red()) && h`<section class="stack films"><div class="row sp"><h2>Filmpjes</h2>${red() && h`<button class="t" data-a="filmbij">YouTube toevoegen</button>`}</div>${D.proef && adm() && h`<p>De filmpjes uit je Drive ziet nu alleen jij, en maar één ervan.</p><button class="b" data-a="filmopen">Zet ze aan voor iedereen</button>`}${films.length > 0 && filmrij(films)}</section>`}<section class="stack" style="padding-top:14px">
+    <div class="in">${!picked && gokN() > 0 && h`<section class="todos wieknop"><button class="todo" data-a="gok"><span><b>Bij welk evenement?</b><span class="mut">Van ${plural(gokN(), "foto", "foto's")} zonder album hebben we een vermoeden</span></span></button></section>`}${D.bak > 0 && !picked && h`<section class="todos wieknop"><a class="todo" href="#bak"><span><b>Welk weekend of welke vakantie?</b><span class="mut">${D.bak === 1 ? "1 foto moet" : `${D.bak} foto's moeten`} nog bij het goede weekend of de goede vakantie</span></span></a></section>`}${D.naamloos > 0 && !picked && h`<section class="todos wieknop"><button class="todo" data-a="indelen"><span><b>Wie staat hierop?</b><span class="mut">Help mee: bij ${plural(D.naamloos, "foto", "foto's")}${F.album ? " hier" : ""} staan nog geen namen</span></span></button></section>`}${(films.length > 0 || kaal && red()) && h`<section class="stack films"><div class="row sp"><h2>Filmpjes</h2>${red() && h`<button class="t" data-a="filmbij">YouTube toevoegen</button>`}</div>${D.proef && adm() && h`<p>De filmpjes uit je Drive ziet nu alleen jij, en maar één ervan.</p><button class="b" data-a="filmopen">Zet ze aan voor iedereen</button>`}${films.length > 0 && filmrij(films)}</section>`}<section class="stack" style="padding-top:14px">
       <div class="filters"><select id="f-person" aria-label="Wie staat erop" ${on("person")}>${opts([["", "Wie staat erop"], ...S.members.map((m) => [m.id, "Met " + m.name])], F.person)}</select>
         <select id="f-year" aria-label="Jaar" ${on("year")}>${opts([["", "Jaar"], ...S.years.map((y) => [y, y])], F.year)}</select>
         <select id="f-uploader" aria-label="Geüpload door" ${on("uploader")}>${opts([["", "Van wie"], ...S.members.map((m) => [m.id, "Van " + m.name])], F.uploader)}</select>
@@ -502,6 +504,21 @@ function wieDoor(klaar) {
     (async () => { if (bij.length && klaar === "namen" || weg.length) await api("photo_edit", { ids: [p.id], ...(klaar === "namen" && bij.length && { addPeople: bij }), ...(weg.length && { removePeople: weg }) }); if ((klaar === "niemand") !== (was === "niemand")) await api("kies_wie_niemand", { id: p.id, aan: klaar === "niemand" }); })().catch((e) => { p.people = oud; p.klaar = was; if (!was) { W.n++; W.gedaan--; } toast(`Niet opgeslagen: ${e.message}`); });
   } else W.over.add(p.id);
   W.i++; W.sel = null; wieLaden(); wieVooruit(); draw();
+}
+// Clubweekenden en Clubvakanties zonder jaar zijn een tijdelijke bak: één tik en de foto staat bij het echte weekend of de echte vakantie
+const B = { i: 0 };
+screens.bak = () => {
+  const p = D.photos[B.i], terug = undo.length > 0 && h`<button class="t" data-a="undo">Terug</button>`;
+  if (!p) return h`${wall(D.n ? "Even klaar" : "Alles staat goed", D.n ? `Nog ${plural(D.n, "foto", "foto's")} waarvan we het niet weten` : "Elk weekend en elke vakantie", { btn: terug })}<div class="in"><section class="stack"><p>${D.n ? "Je hebt ze overgeslagen. Een ander weet het misschien wel." : "Elke foto staat bij zijn eigen weekend of vakantie."}</p><div class="row">${D.n > 0 && h`<button class="b" data-a="bakweer">Alsnog bekijken</button>`}<a class="t" href="#fotos">Naar alle foto's</a></div></section></div>`;
+  const w = p.bak === "Clubweekenden", l = [...D.keuzes].sort((a, b) => (b.bak === p.bak) - (a.bak === p.bak) || a.jaar - b.jaar);
+  return h`<div class="kies wieis bakis"><header><b class="kop">${w ? "Welk weekend is dit?" : "Welke vakantie is dit?"}<small>Nog ${D.n}</small></b>${terug}<button class="t" data-a="bakover">Overslaan</button></header>
+    <button class="foto" data-a="bakgroot" aria-label="Foto groot bekijken">${img(p, true)}</button>
+    <div class="namen">${l.map((k) => h`<button class="opt" data-a="bakzet" data-id="${k.id}" ${pr(k.id === p.tip)}><span>${k.plaats || (k.bak === "Clubweekenden" ? "Weekend" : "Vakantie")}<small>${k.bak === "Clubweekenden" ? "weekend" : "vakantie"} ${k.jaar}</small></span></button>`)}</div>
+    <p class="tipje">${p.tip ? "De gekleurde is ons vermoeden." : "Weet je het niet zeker? Sla hem over."} <button class="t" data-a="bakander">Ander album</button></p></div>`;
+};
+async function bakZet(naar) {
+  const p = D.photos[B.i], uit = S.albums.find((a) => a.name === p.bak)?.id; await api("kies_album", { ids: [p.id], bij: naar }); await api("kies_album", { ids: [p.id], af: uit });
+  undo.push([{ kies: { ids: [p.id], af: naar, bij: uit } }]); if (undo.length > 30) undo.shift(); D.photos.splice(B.i, 1); D.n--; toast(`Staat nu in ${alnaam(naar)}`); draw();
 }
 screens.indelen = () => {
   const p = wieNu(), al = S.albums.find((a) => a.id === W.album);
@@ -1005,6 +1022,8 @@ const A = {
   async meldaf() { await meldAf(); if ($("#sheet").open) $("#sheet").close(); draw(); toast("Meldingen staan uit op dit apparaat."); }, meldweg: () => { store.set("meldweg", 1); $("#sheet").close(); draw(); toast("Je vindt het nog bij Instellingen."); },
   meldvraag: () => sheet({ title: "Meldingen", body: h`<div class="stack">${meldBlok()}<button class="t mut" data-a="meldweg">Laat deze tip niet meer zien</button></div>` }),
   app: () => (window.appvraag ? appVraag() : appVenster()), appja: () => appVraag(), appweg: () => { store.set("appweg", 1); $("#sheet").close(); draw(); toast("Je vindt de knop nog bij Instellingen."); },
+  bakzet: ({ id }) => bakZet(id), bakover: () => { B.i++; draw(); }, bakweer: () => go(), bakgroot: () => { L = D.photos; viewer(B.i); },
+  bakander: () => sheet({ title: "Welk album dan wel?", body: h`<form id="bander"><label>Album<select id="ba">${opts(S.albums.filter((a) => !["Clubweekenden", "Clubvakanties"].includes(a.name)).map((a) => [a.id, a.name]))}</select></label><button class="b">Zet hem erin</button></form>` }, (s) => { $("#bander", s).onsubmit = async (e) => { e.preventDefault(); const n = $("#ba", s).value; s.close(); try { await bakZet(n); } catch (x) { toast(x.message); } }; }),
   indelen: () => { W.gedaan = 0; location.hash = "indelen"; }, wiezet: ({ id }) => { W.sel.has(id) ? W.sel.delete(id) : W.sel.add(id); const b = $(`[data-a="wiezet"][data-id="${id}"]`); b.setAttribute("aria-pressed", W.sel.has(id)); $('[data-a="wieklaar"]').disabled = !W.sel.size; },
   wieklaar: () => wieDoor("namen"), wieniemand: () => wieDoor("niemand"), wieover: () => wieDoor(), wieterug: () => { if (W.i > 0) { W.i--; W.sel = null; W.over.delete(W.l[W.i].id); draw(); } }, wiegroot: () => { L = W.l; viewer(W.i); }, wieweer: () => go(),
   gok: () => { Q.items.some((x) => ["wacht", "bezig"].includes(x.st)) || (Q.items = []); showUp(); if (view === "gok") return go(); location.hash = "gok"; }, gokgroot: ({ id }) => { L = gokGroep(id); viewer(0); },
@@ -1061,7 +1080,7 @@ const A = {
   vclose: () => $("#viewer").close(), sclose: () => $("#sheet").close(), vprev: () => viewer(Math.max(0, cur - 1)),
   async vnext() { if (cur >= L.length - 2 && L === P.photos && P.photos.length < P.total) { await loadPhotos(true); L = P.photos; } viewer(Math.min(L.length - 1, cur + 1)); },
   async vbook(d) { const p = L[cur], b = p.book === d.id ? "nieuw" : d.id; await change({ book: b }); p.book = b; viewer(cur); },
-  async valbum(d) { const p = L[cur], af = p.albums.includes(d.id); await api("kies_album", { ids: [p.id], [af ? "af" : "bij"]: d.id }); p.albums = af ? p.albums.filter((x) => x !== d.id) : [...p.albums, d.id]; p.album = p.albums[0] ?? null; if (!af && F.album === "geen" && L === P.photos && cur < L.length - 1) { toast(`In ${S.albums.find((x) => x.id === d.id).name} gezet`); return A.vnext(); } const y = $("#viewer").scrollTop; viewer(cur); $("#viewer").scrollTop = y; },
+  async valbum(d) { const p = L[cur], af = p.albums.includes(d.id); await api("kies_album", { ids: [p.id], [af ? "af" : "bij"]: d.id }); p.albums = af ? p.albums.filter((x) => x !== d.id) : [...p.albums, d.id]; if (!af) { const k = S.albums.find((x) => ["Clubweekenden", "Clubvakanties"].includes(x.name) && S.albums.find((y) => y.id === d.id)?.name.startsWith(x.name + " ")); if (k) p.albums = p.albums.filter((x) => x !== k.id); } p.album = p.albums[0] ?? null; if (!af && F.album === "geen" && L === P.photos && cur < L.length - 1) { toast(`In ${S.albums.find((x) => x.id === d.id).name} gezet`); return A.vnext(); } const y = $("#viewer").scrollTop; viewer(cur); $("#viewer").scrollTop = y; },
   async vperson(d) { const p = L[cur], on = p.people.includes(d.id); await change({ [on ? "removePeople" : "addPeople"]: [d.id] }); p.people = on ? p.people.filter((x) => x !== d.id) : [...p.people, d.id]; const y = $("#viewer").scrollTop; viewer(cur); $("#viewer").scrollTop = y; },
   newalbum: () => sheet({ title: "Nieuw album", body: h`<form id="nalbum"><label>Naam<input id="na" maxlength="60" required></label><button class="b">Maken</button></form>` }, (s) => { $("#nalbum", s).onsubmit = async (e) => { e.preventDefault(); try { const { id } = await api("album_add", { name: $("#na").value }); const home = await api("home"); S.albums = home.albums; s.close(); if (!L[cur].albums.includes(id)) await A.valbum({ id }); else viewer(cur); } catch (x) { toast(x.message); } }; }),
   zelfde: (d) => A.paar(d, true), anders: (d) => A.paar(d, false),
