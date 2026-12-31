@@ -567,6 +567,7 @@ screens.bol = () => {
 const filmrij = (l) => h`<div class="filmrij">${l.map((x) => h`<button data-a="film" data-id="${x.id}" data-al="${view === "fotos" ? F.album : x.album}" aria-label="Filmpje uit ${x.naam} afspelen"><img src="${x.yt ? `https://i.ytimg.com/vi/${x.id}/hqdefault.jpg` : `https://lh3.googleusercontent.com/d/${x.id}=s480-rj-l78`}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></button>`)}</div>`;
 /* ---------- tijdlijn: van de oprichting tot het lustrum ---------- */
 const tijdwoord = (e) => { const k = { day: "numeric", month: "long" }; return !e.van || e.prec === "jaar" || !e.prec ? (e.soort === "reis" ? "Datum onbekend" : "") : e.prec === "maand" ? dt(e.van, { month: "long" }) : e.tot && e.tot !== e.van ? (e.tot.slice(0, 7) === e.van.slice(0, 7) ? `${+e.van.slice(8)} t/m ${dt(e.tot, k)}` : `${dt(e.van, k)} t/m ${dt(e.tot, k)}`) : dt(e.van, k); };
+const isbegin = (e) => e.van === "2021-09-04" && e.soort === "moment";
 const tijdnaam = (e) => e.plaats || e.naam;
 const komtnog = () => [["weekend", "Lustrumweekend", S.weekend], ["vakantie", "Lustrumvakantie naar Nicaragua", S.holiday]].filter(([, , d]) => d && days(d) >= 0).map(([k, naam, van]) => ({ id: k, soort: "straks", naam, van, prec: "dag", tekst: "", fotos: [] }));
 const tijdjaren = () => {
@@ -576,7 +577,7 @@ const tijdjaren = () => {
 const tijdfoto = (l) => l.length > 0 && h`<div class="tijdf n${Math.min(6, l.length)}">${l.map((p, i) => h`<button class="tile" data-a="open" data-id="${p.id}" data-src="ptijd">${img(p, l.length < 3 || i === 0)}</button>`)}</div>`;
 const tijdstuk = (e) => {
   const b = e.album && D.bollen.find((x) => x.album === e.album && x.soort === "reis"), l = e.fotos.map((id) => D.foto[id]).filter(Boolean), w = tijdwoord(e), fl = e.album ? (D.films ?? []).filter((x) => x.album === e.album) : [], n = e.soort === "straks" ? days(e.van) : 0;
-  return h`<li class="tijds ${e.soort}" id="t-${e.id}"><h3>${tijdnaam(e)}</h3><p class="wan">${[e.plaats && e.naam, w].filter(Boolean).join(", ")}</p>
+  return h`<li class="tijds ${e.soort} ${isbegin(e) ? "begin" : ""}" id="t-${e.id}"><h3>${tijdnaam(e)}</h3><p class="wan">${[e.plaats && e.naam, w].filter(Boolean).join(", ")}</p>
     ${e.soort === "straks" && h`<p class="nog"><b>${n || "Vandaag"}</b>${n ? (n === 1 ? "nachtje slapen" : "nachtjes slapen") : ""}</p>`}
     ${e.tekst && h`<p class="verh">${e.tekst}</p>`}${tijdfoto(l)}${fl.length > 0 && filmrij(fl.slice(0, 12))}
     ${b?.leden.length > 0 && h`<a class="erbij" href="#bol-${b.id}"><span class="kopjes" aria-hidden="true">${b.leden.slice(0, 8).map((x) => kop(x.id))}</span>${b.leden.length === S.members.length ? "Iedereen was erbij" : `${b.leden.length} man erbij`}</a>`}
@@ -586,7 +587,7 @@ screens.tijdlijn = () => {
   const jaren = tijdjaren(); S.ptijd = jaren.flatMap((x) => [...x.l.flatMap((e) => e.fotos.map((id) => D.foto[id]).filter(Boolean)), ...x.los]);
   return h`${wall("Tijdlijn", h`<a class="t" href="#club">Naar de club</a>`, { btn: h`<button class="t" data-a="tijdzet">Moment toevoegen</button>`, under: h`<div class="chips albums tijdj">${jaren.filter((x) => x.j).map((x) => h`<button class="chip" data-a="tijdnaar" data-id="${x.j}">${x.j}</button>`)}</div>` })}
   <div class="in"><div class="tijd"><div class="baan" aria-hidden="true"><i></i></div>${jaren.map((x) => h`<section id="j-${x.j}"><h2 class="tijdjr">${x.j || "Wanneer was dit?"}</h2><ol>
-    ${x.j === 2021 && h`<li class="tijds begin"><h3>Rover begint</h3><p class="wan">De club wordt opgericht</p></li>`}
+    ${x.j === 2021 && !x.l.some(isbegin) && h`<li class="tijds begin"><h3>Rover begint</h3><p class="wan">De club wordt opgericht</p></li>`}
     ${x.l.map(tijdstuk)}${x.los.length > 0 && h`<li class="tijds los"><h3>${x.l.some((e) => e.soort !== "straks") ? `Ook in ${x.j}` : `Foto's uit ${x.j}`}</h3>${tijdfoto(x.los)}</li>`}</ol></section>`)}
     <section><button class="b" data-a="tijdzet">Moment toevoegen</button></section></div></div>`;
 };
